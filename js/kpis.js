@@ -30,6 +30,7 @@ export function previewOf({ world, alert, fixPaths, estimate }) {
   const age = alert ? ageOf(world, alert.exception_ids || []) : null;
   return {
     atStake: nothing ? Number(nothing.gains_cost_eur_per_year) || 0 : null,
+    gains: nothing ? Number(nothing.gains_per_year) || 0 : null,
     n: alert ? alert.exceptions : null,
     spend: alert ? alert.spend_eur : null,
     oldestDays: age && age.before ? age.oldestDays : 0,
@@ -80,7 +81,7 @@ export function createKpis(root) {
    * run: the run model; ctx: { world, preview (previewOf, or null), estimate (snapshot or null),
    * scanWall, decisionWall, now } (wall times from performance.now()).
    */
-  function render(run, { world, preview, estimate, scanWall, decisionWall, now }) {
+  function render(run, { world, preview, estimate, scanWall, decisionWall, untimed = false, now }) {
     const live = run.mode === "live";
     // A live run shows only what it has found itself; a simulation is the preview's run, so the preview
     // stands in until the run reaches a figure.
@@ -91,6 +92,9 @@ export function createKpis(root) {
     const fp = lastResult(run, "dq_fix_paths");
     const nothing = fp?.paths?.nothing || run.options?.nothing?.figures || null;
     const atStake = nothing ? Number(nothing.gains_cost_eur_per_year) || 0 : pre?.atStake ?? null;
+    const gains = nothing ? Number(nothing.gains_per_year) || 0 : pre?.gains ?? null;
+    // A case with no financing cost still grows: the note says by how much, so €0 does not read as "worth nothing".
+    const zeroNote = gains > 0 ? `no financing cost; about ${int(gains)} new records a year` : "no financing cost in this case";
     const ok = approved(run);
     const n = alert ? alert.exceptions : pre?.n ?? facts?.n ?? null;
     const spend = alert ? alert.spend_eur : pre?.spend ?? null;
@@ -111,12 +115,12 @@ export function createKpis(root) {
       } else if (atStake > 0) {
         set(tiles.cost, { value: euro(atStake), note: now0 > 0 ? `goes on; ${euro(now0)} avoided at once` : "goes on with this path", state: "risk" });
       } else {
-        set(tiles.cost, { value: euro(0), note: now0 > 0 ? `${euro(now0)} avoided at once` : "no interest cost in this case", state: now0 > 0 ? "gain" : "idle" });
+        set(tiles.cost, { value: euro(0), note: now0 > 0 ? `${euro(now0)} avoided at once` : "no financing cost in this case", state: now0 > 0 ? "gain" : "idle" });
       }
     } else if (ok && ok.nothing) {
       set(tiles.cost, { value: euro(atStake), note: atStake > 0 ? "risk accepted: it goes on" : "risk accepted", state: atStake > 0 ? "risk" : "idle" });
     } else {
-      set(tiles.cost, { value: euro(atStake), note: atStake > 0 ? "if nothing changes" : "no interest cost in this case", state: atStake > 0 ? "risk" : "idle" });
+      set(tiles.cost, { value: euro(atStake), note: atStake > 0 ? "if nothing changes" : zeroNote, state: atStake > 0 ? "risk" : "idle" });
     }
 
     // Records fixed
@@ -134,7 +138,9 @@ export function createKpis(root) {
 
     // Detection to decision
     const waited = oldest === null ? "starts with the scan" : oldest > 0 ? `oldest waited ${daysText(oldest)}` : "all found today";
-    if (scanWall !== null && scanWall !== undefined) {
+    if (untimed && run.status !== "idle") {
+      set(tiles.time, { value: "not timed", unit: "", note: "the link took the decision", state: "idle" });
+    } else if (scanWall !== null && scanWall !== undefined) {
       const end = decisionWall ?? now;
       set(tiles.time, {
         value: clock(end - scanWall), unit: "min", note: waited,

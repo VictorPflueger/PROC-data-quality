@@ -50,6 +50,7 @@ export function supplierName(world, id) {
   const twin = (world.suppliers || []).some((x) => x !== s && x.name === s.name);
   return twin && Number.isFinite(s.created_day) ? `${s.name} (account opened ${MONTH_YEAR.format(dateOfDay(s.created_day))})` : s.name;
 }
+const money = (v, cur) => new Intl.NumberFormat("en-GB", { style: "currency", currency: cur || "EUR", maximumFractionDigits: 0 }).format(Number(v) || 0);
 const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** "the Lumen Labware contract" for contract 4600000101; with its group when the supplier has more than one. */
@@ -121,7 +122,7 @@ export function plainText(world, text) {
   });
   // An order line reads as what was ordered ("pH buffer solution 4, 500 ml"); its number stays in the data
   // and the audit log.
-  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); if (!l?.short_text) return m; const twin = [...ix.lines.values()].some((x) => x !== l && x.short_text === l.short_text && x.day === l.day); return `${l.short_text}${Number.isFinite(l.day) ? `, ordered ${dayLabel(l.day)}` : ""}${twin ? `, item ${l.item}` : ""}`; });
+  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); if (!l?.short_text) return m; const twin = [...ix.lines.values()].some((x) => x !== l && x.short_text === l.short_text && x.day === l.day); return `${l.short_text}${Number.isFinite(l.day) ? `, ordered ${dayLabel(l.day)}` : ""}${twin ? `, ${money(l.value, l.currency)}` : ""}`; });
   // A purchase order by its number reads as "an order".
   out = out.replace(/\b(?:purchase )?order (\d{10})\b/g, (m, id) => ([...ix.lines.values()].some((l) => l.po === id) ? "the order" : m));
   // A contract is the supplier's contract ("the Lumen Labware contract"); its number stays in the data.

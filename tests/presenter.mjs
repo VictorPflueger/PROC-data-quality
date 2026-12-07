@@ -97,7 +97,7 @@ function stakeTile(exp, f) {
   const now = Number(f?.avoided_now_eur) || 0;
   if (avoided > 0) return { was: euro(atStake), value: euro(left), note: left > 0 ? `path ${f.id} avoids ${euro(avoided)}` : `avoided by path ${f.id}`, state: "gain" };
   if (atStake > 0) return { was: "", value: euro(atStake), note: now > 0 ? `goes on; ${euro(now)} avoided at once` : "goes on with this path", state: "risk" };
-  return { was: "", value: euro(0), note: now > 0 ? `${euro(now)} avoided at once` : "no interest cost in this case", state: now > 0 ? "gain" : "idle" };
+  return { was: "", value: euro(0), note: now > 0 ? `${euro(now)} avoided at once` : "no financing cost in this case", state: now > 0 ? "gain" : "idle" };
 }
 const sameTile = (got, want) => ["was", "value", "note", "state"].every((k) => got[k] === want[k]);
 /** Two animation frames: what the page draws after a click has been drawn. */

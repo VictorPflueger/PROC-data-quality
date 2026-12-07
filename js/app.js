@@ -215,7 +215,7 @@ export async function initApp() {
   };
 
   function renderKpis() {
-    kpis.render(state.run, { world, preview: state.previews.get(state.scenarioId) || null, estimate: state.estimate, scanWall: state.scanWall, decisionWall: state.decisionWall, now: performance.now() });
+    kpis.render(state.run, { world, preview: state.previews.get(state.scenarioId) || null, estimate: state.estimate, scanWall: state.scanWall, decisionWall: state.decisionWall, untimed: !!state.untimed, now: performance.now() });
   }
 
   // ---- attention: where the page waits for the person -------------------------------------------------
@@ -327,6 +327,7 @@ export async function initApp() {
       : null;
     state.step = Math.max(1, Math.min(toStep, 5));
     state.deepLink = state.step > 1 ? state.step : null;
+    state.untimed = state.step >= 5; // a link to Prepare takes the decision itself, so no wait is timed
     bus.emit("run_start", {
       run_id, mode, entry: "scenario", title: `Case ${sc.n}: ${sc.title}`, scenario_id: sc.id, tip: sc.tip,
       params: { ...PARAMS }, params_changed: [],

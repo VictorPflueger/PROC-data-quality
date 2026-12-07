@@ -7,10 +7,10 @@
 import { h } from "./dom.js";
 import { renderMarkdown } from "./md.js";
 import { plainText } from "./plain.js";
-import { approved, lastResult } from "./run_model.js";
+import { approved } from "./run_model.js";
 import { KIND_LABELS } from "./drafts.js";
 import { APP } from "./config.js";
-import { euro, int, pct1 } from "./format.js";
+import { euro, int } from "./format.js";
 
 const SITE = "https://victorpflueger.github.io/PROC-data-quality/";
 const icon = (name) => h("span", { class: `vc-icon vc-icon--${name}`, "aria-hidden": "true" });
@@ -55,11 +55,6 @@ function engineRows(run, world) {
     rows.push(["Records it fixes", `${int(f.closed || 0)} of ${int(n)}`]);
     rows.push(["One-off cost", euro(f.effort_eur || 0)]);
     if (atStake > 0) rows.push(["Still at stake after it", `${euro(Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
-    // The summary may quote the projected closure rate: say what it measures, next to today's.
-    const fp = lastResult(run, "dq_fix_paths");
-    const now = fp?.measured_closure_rate;
-    const then = fp?.paths?.[ok.decision.option_id]?.projected_closure_rate;
-    if (Number.isFinite(now) && Number.isFinite(then)) rows.push(["Company-wide closure rate of logged exceptions", `${pct1(now)} today, ${pct1(then)} projected after the re-scan (all exceptions logged 14 to 69 days ago, not only this case's)`]);
   } else rows.push(["Your decision", "Every path was rejected"]);
   return rows;
 }

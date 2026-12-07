@@ -230,7 +230,7 @@ function spotStep(run, ctx) {
   const scanned = scan.rules?.length || 15;
   const claim = f.n ? [`${cap(spell(fired))} ${fired === 1 ? "rule flags" : "rules flag"} `, `${int(f.n)} ${word}`, ` in ${scope}`] : ["No rule flags anything in ", scope, ""];
   const facts = h("dl", { class: "facts" },
-    h("div", {}, h("dt", {}, "Orders on every flagged line"), h("dd", {}, `${euro(f.spend)} on ${plural(f.lines, "line", "lines")}`)),
+    h("div", {}, h("dt", {}, f.onlyLines ? "Orders on every flagged line" : "Order lines of the flagged records"), h("dd", {}, `${euro(f.spend)} on ${plural(f.lines, "line", "lines")}`)),
     f.before ? h("div", {}, h("dt", {}, "Flagged before, still open"), h("dd", {}, `${int(f.before)}; the oldest has waited ${plural(f.oldestDays, "day", "days")}`)) : null,
     f.fresh ? h("div", {}, h("dt", {}, "New today"), h("dd", {}, int(f.fresh))) : null,
     h("p", { class: "facts-note" }, "These are the whole scan's totals. The figures top right are the case the agent narrows them to in Check."));
