@@ -85,7 +85,7 @@ jobs:
       - run: npm install -g playwright@1.56.0 && npx playwright install --with-deps chromium
       - name: Browser suites
         working-directory: app
-        run: NODE_PATH="$(npm root -g)" node tests/run-all.mjs --require-vici presenter live_ui hexagon
+        run: NODE_PATH="$(npm root -g)" node tests/run-all.mjs --require-vici presenter live_ui shape
         env:
           DQ_TEST_OUT: ${{ runner.temp }}/data-quality-agent-tests
       - if: always()

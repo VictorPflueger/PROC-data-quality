@@ -58,12 +58,13 @@ export const SEPARATIONS = [
 ];
 
 /**
- * The hexagon test's tour of the page (tests/hexagon.mjs): the guide as it opens on a new tab, the tip,
- * the five steps of the default case through the decision and the drafts to the report, the live
- * dialog, and the review of AI-suggested values in Unclassified spend. visit(name, { settle }) checks the
- * page as it is, settle ms (250) after the step.
+ * The shape test's tour of the page (tests/shape.mjs): the guide as it opens on a new tab, its talk track,
+ * the tip, the live dialog, every step of a simulation run with the recommended path and every draft
+ * approved, the report, and the review of AI-suggested values in the unclassified case. Only the bar's own
+ * actions move the page on, as a presenter would.
  */
-export async function hexagonTour(page, visit) {
+export async function shapeTour(page, visit) {
+  const next = async () => { await page.click(".vc-turn [data-dq-next]:visible"); await page.waitForTimeout(150); };
   await page.waitForSelector('html[data-boot="ready"]', { timeout: 20000 });
   await page.waitForSelector("dialog.vc-guide[open]", { timeout: 10000 });
   await visit("the guide as it opens");
@@ -76,30 +77,29 @@ export async function hexagonTour(page, visit) {
   await visit("the live dialog");
   await page.keyboard.press("Escape");
   await page.click("#btn-start");
-  await page.waitForSelector('.hex[data-state="danger"]', { timeout: 20000 });
+  await page.waitForSelector('#steps .vc-step__button[data-step="4"]:not([disabled])', { timeout: 20000 });
   await visit("Spot");
   for (const name of ["Check", "Calculate", "Propose"]) {
-    await page.keyboard.press("ArrowRight");
+    await next();
     await visit(name);
   }
-  await page.click('.opt[data-recommended="true"] [data-action="approve"]');
+  await page.click("#btn-decide");
   await visit("Propose, decided");
-  await page.keyboard.press("ArrowRight");
+  await next();
   await page.waitForSelector('.draft[data-status="pending"]', { timeout: 20000 });
   await visit("Prepare, drafts waiting");
-  for (let i = 0; i < 6; i += 1) {
-    const pending = page.locator('.draft[data-status="pending"] [data-action="approve"]');
-    if (!(await pending.count())) break;
-    await pending.first().click();
+  for (let i = 0; i < 6 && (await page.locator("#btn-approve-draft:visible").count()); i += 1) {
+    await page.click("#btn-approve-draft");
     await page.waitForTimeout(150);
   }
-  await page.waitForSelector(".report", { timeout: 20000 });
+  await page.waitForSelector("#dq-report", { timeout: 20000 });
   await visit("Prepare, the report");
   // The review of AI-suggested values.
-  await page.click('.stepbar .vc-step__button[data-step="0"]');
+  await page.click('#steps .vc-step__button[data-step="0"]');
   await page.selectOption("#case-select", "SC-UNCLASSIFIED");
   await page.click("#btn-start");
-  await page.keyboard.press("ArrowRight");
+  await page.waitForSelector('#steps .vc-step__button[data-step="2"]:not([disabled])', { timeout: 20000 });
+  await page.click('#steps .vc-step__button[data-step="2"]');
   await page.waitForSelector(".review-table", { timeout: 20000 });
   await visit("Check, the review of AI suggestions");
 }

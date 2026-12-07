@@ -22,7 +22,7 @@ const SUITES = [
   { id: "docs", what: "the documents complete, their cited sections and named paths real, the live site linked", file: "tests/docs.mjs", browser: false },
   { id: "presenter", what: "the presenter: Play and Your turn, steps by click, keys and ?step=; key figures answer first and equal the engine; six cases, every decision path, lean, the guide (with Vici's render check), layout", file: "tests/presenter.mjs", browser: true, vici: true },
   { id: "live_ui", what: "Run it live against the scripted API stand-in: key handling, a full run with the measured cost, frame, guardrail, caps", file: "tests/live_ui.mjs", browser: true },
-  { id: "hexagon", what: "nothing round: the app's files, and the rendered app in both themes through a run", file: "tests/hexagon.mjs", browser: true }
+  { id: "shape", what: "square corners (Vici 2.0's form rule): the app's files, and the rendered app in both themes through a run", file: "tests/shape.mjs", browser: true }
 ];
 
 const REQUIRE = process.argv.includes("--require-vici");

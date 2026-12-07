@@ -4,7 +4,7 @@
 // the first screen shows what is at stake before anything runs. A simulation goes as far as it can at once
 // and waits where a person decides. Nothing moves on by itself: every step opens by a click on the bar's
 // action or a step in the band, an arrow key or a clicker (PageDown and PageUp), or ?step=. A live run fills
-// the steps as it goes and the page follows the agent, unless the presenter has gone back to an earlier step.
+// the steps as it goes; the page still waits for the presenter to move on.
 
 import { bus, newRunId } from "./events.js";
 import { emptyRun, applyEvent, STEPS, approved } from "./run_model.js";
@@ -55,7 +55,6 @@ export async function initApp() {
   const state = {
     scenarioId: fromSlug(params.get("case")) || UI.defaultScenario,
     step: 0,
-    following: true,
     run: emptyRun(),
     estimator: null,
     estimate: null,
@@ -76,12 +75,14 @@ export async function initApp() {
   // ---- the stepper in the band ----------------------------------------------------------------------
   const stepButtons = STEPS.map((s) => {
     const hint = h("span", { class: "vc-step__hint" });
+    // Vici hides the hints on the band; whose turn it is still reaches a screen reader.
+    const turnText = h("span", { class: "vc-visually-hidden" });
     const b = h("button", { type: "button", class: "vc-step__button", dataset: { step: String(s.n) }, on: { click: () => go(s.n) } },
       h("span", { class: "vc-step__marker" }, String(s.n)),
-      h("span", { class: "vc-step__label" }, s.name, hint));
+      h("span", { class: "vc-step__label" }, s.name, hint), turnText);
     const li = h("li", { class: "vc-step", dataset: { step: s.id } }, b);
     stepsEl.append(li);
-    return { li, b, hint };
+    return { li, b, hint, turnText };
   });
 
   const maxStep = () => (state.run.status === "idle" ? 0 : Math.max(1, state.run.reached));
@@ -89,7 +90,7 @@ export async function initApp() {
   function renderStepBar() {
     const run = state.run;
     const max = maxStep();
-    stepButtons.forEach(({ li, b, hint }, n) => {
+    stepButtons.forEach(({ li, b, hint, turnText }, n) => {
       const current = n === state.step;
       const done = n < state.step && n <= max;
       li.classList.toggle("vc-step--current", current);
@@ -103,6 +104,7 @@ export async function initApp() {
       if (n === 5 && run.waiting === "approvals") turn = "Your approval";
       li.dataset.turn = turn ? "yours" : "";
       hint.textContent = turn || (n > 0 && n <= max && run.status !== "idle" ? stepHint(n) : "");
+      turnText.textContent = turn ? `, ${turn}` : "";
     });
     const live = run.mode === "live";
     stop.hidden = !(live && run.status === "running");
@@ -241,7 +243,6 @@ export async function initApp() {
     if (state.run.status === "idle" && n > 0) { begin("simulation", n); return; }
     const target = Math.max(0, Math.min(maxStep(), n));
     state.step = target;
-    state.following = target >= state.run.reached;
     syncUrl();
     render();
     announce.textContent = `Step ${state.step} of 5, ${STEPS[state.step].name}: ${claimEl.textContent}.`;
@@ -286,7 +287,6 @@ export async function initApp() {
     state.ui.review = null;
     state.ui.open.clear();
     state.step = step;
-    state.following = true;
     syncUrl();
     render();
   }
@@ -299,7 +299,7 @@ export async function initApp() {
     render();
   }
 
-  /** Start the agent plays the case from Spot; Run it live asks for the key first and follows the agent. */
+  /** Start the agent plays the case from Spot; Run it live asks for the key first. */
   async function start(mode, toStep = 1) {
     if (mode === "live") {
       const ok = await openLiveDialog({ modelId: state.modelId });
@@ -374,8 +374,8 @@ export async function initApp() {
       queueMicrotask(() => decide(rec, "approved"));
     }
     if (state.deepLink && state.run.reached >= state.deepLink) { state.step = state.deepLink; state.deepLink = null; syncUrl(); }
-    // Live: follow the agent to the newest step, unless the presenter went back to an earlier one.
-    if (state.run.mode === "live" && state.following && state.run.reached > state.step) state.step = state.run.reached;
+    // Live too, the page never moves by itself: when the agent reaches the next step, the step's Next
+    // button appears and the presenter moves on.
     scheduleRender();
   });
 

@@ -201,7 +201,7 @@ function tipStep(run, ctx) {
     h("button", { class: "vc-button vc-button--secondary", type: "button", id: "btn-live", dataset: { vcLive: "" }, on: { click: () => handlers.onStart("live") } }, icon("key"), "Run it live"),
     h("span", { class: "vc-tag vc-tag--feature ai-notice" }, icon("sparkle"), "You are interacting with an AI system"));
   const turn = started
-    ? { ask: "The agent has started. Next, what the fifteen rules find.", actions: [nextButton(0, ctx), restartButton(ctx)] }
+    ? { ask: "The agent has started. Next, what the fifteen rules find.", actions: [nextButton(0, ctx), restartButton(ctx), run.mode === "live" && run.status === "running" ? null : live].filter(Boolean) }
     : { ask: "Hand the agent this tip. It stops at every decision, and only your decisions move the figures.", actions: [h("button", { class: "vc-button", type: "button", id: "btn-start", dataset: { dqNext: "" }, on: { click: () => handlers.onStart("simulation") } }, "Start the agent", icon("chevron-right")), live] };
   return { claim, sub: "An AI agent turns a tip about wrong purchasing data into a costed fix for you to approve. The company and all its data are fictional, and nothing is ever sent.", body, turn };
 }
@@ -339,12 +339,12 @@ function reviewExhibit(run, ctx) {
         h("tbody", {}, items.map(row))))));
   const ex = exhibit("2.1", `${plural(items.length, "suggestion", "suggestions")} by the AI, for your review`, table, "the agent's suggestions from the words of each order line; the lines are the fictional company's.");
   if (done) return { exhibit: ex, turn: onwards(run, 2, ctx, ASK[2]) };
+  // The bar's main action is the one that moves the review on: Approve all while lines wait, then Confirm.
+  const confirm = h("button", { type: "button", class: ["vc-button", all ? "" : "vc-button--secondary"], id: "btn-review-confirm", disabled: !all, dataset: all ? { dqNext: "" } : {}, on: { click: () => handlers.onReview(req.review_id, items.map((it) => ({ line_id: it.line_id, decision: choice.get(it.line_id) }))) } }, icon("check"), "Confirm the review");
+  const approveAll = h("button", { type: "button", class: ["vc-button", all ? "vc-button--secondary" : ""], id: "btn-review-all", dataset: all ? {} : { dqNext: "" }, on: { click: () => { for (const it of items) choice.set(it.line_id, "approved"); handlers.onRerender(); } } }, "Approve all");
   const turn = {
     ask: all ? "Every line is decided: confirm the review. Only what you approve counts." : `Approve or reject each suggestion, then confirm. ${plural(items.length - decided, "line is", "lines are")} still open.`,
-    actions: [
-      h("button", { type: "button", class: "vc-button", id: "btn-review-confirm", disabled: !all, on: { click: () => handlers.onReview(req.review_id, items.map((it) => ({ line_id: it.line_id, decision: choice.get(it.line_id) }))) } }, icon("check"), "Confirm the review"),
-      h("button", { type: "button", class: "vc-button vc-button--secondary", id: "btn-review-all", on: { click: () => { for (const it of items) choice.set(it.line_id, "approved"); handlers.onRerender(); } } }, "Approve all")
-    ]
+    actions: all ? [confirm, approveAll] : [approveAll, confirm]
   };
   return { exhibit: ex, turn };
 }
@@ -500,7 +500,7 @@ function prepareStep(run, ctx) {
   const approvedDrafts = run.drafts.filter((d) => d.status === "approved").length;
   const ok = approved(run);
   let claim;
-  if (run.report) claim = run.report.outcome === "stopped" ? ["Every path was rejected: ", "nothing", " to draft"] : ["Done: ", `${cap(spell(approvedDrafts))} ${approvedDrafts === 1 ? "draft" : "drafts"} approved`, ". Nothing was sent"];
+  if (run.report) claim = run.report.outcome === "stopped" ? ["Every path was rejected: ", "nothing", " to draft"] : ["Done: ", `${spell(approvedDrafts)} ${approvedDrafts === 1 ? "draft" : "drafts"} approved`, ". Nothing was sent"];
   else if (pending) claim = ["", `${cap(spell(pending))} ${pending === 1 ? "draft waits" : "drafts wait"}`, " for your approval"];
   else if (!ok) claim = ["The drafts come after ", "your decision", ""];
   else claim = ["The agent drafts what ", `path ${ok.decision.option_id}`, " allows"];

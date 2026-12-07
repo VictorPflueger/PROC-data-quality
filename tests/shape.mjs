@@ -1,32 +1,35 @@
-// The hexagon rule of Vici (its hexagon guideline): nothing in the app is round. What would be a
-// circle is a flat-top hexagon, what would be a pill a hex capsule with pointed ends. Modelled on
-// Vici's scripts/check-hex.mjs, in three parts:
-//   1. round CSS in the app's own files: a border-radius of 25 % or more, 40 px or more or 2.5 rem or
-//      more, viewport units in a radius, circle() or ellipse() in a clip path, a radial gradient in a
-//      background or a mask;
-//   2. round drawing code in its HTML, CSS and JavaScript: <circle>, <ellipse>, a <rect> whose rx is
-//      at least half its height, "circle" or "ellipse" handed to anything that creates elements,
-//      L.circle and L.circleMarker, arc( and ellipse( on a canvas, and SVG path data with arc commands;
+// The form rule of Vici 2.0 (DESIGN.md, Shapes; Vici's scripts/check-shape.mjs): square corners. No box
+// is rounded or clipped to a circle, an ellipse or a polygon; round is kept for the parts whose shape
+// carries their meaning, Vici's own radio dot, switch thumb and spinner (ROUND_ALLOWED). Version 2.x of this
+// prototype followed Vici 1.x's hexagon rule in tests/hexagon.mjs; this is that test turned to 2.0, in three parts:
+//   1. rounded CSS in the app's own files: any border-radius other than 0 (or a radius token, all 0 in
+//      Vici 2.0), circle(), ellipse() or a rounded inset() in a clip path, a radial gradient in a
+//      background or a mask, and polygon or hexagon geometry (polygon(), --vc-hex);
+//   2. round drawing code in its HTML, CSS and JavaScript: <circle>, <ellipse>, a <rect> with an rx,
+//      "circle" or "ellipse" handed to anything that creates elements, L.circle and L.circleMarker,
+//      arc( and ellipse( on a canvas, and SVG path data with arc commands;
 //   3. the rendered app at the main states of a simulation run, in both themes: any element (or
-//      ::before and ::after) whose corner radius is at least half its height or width, round clip
-//      paths and radial gradients in the computed styles, and circle, ellipse, pill-shaped rect and
-//      arc-command path elements.
+//      ::before and ::after) with a rounded corner, round or polygon clip paths and radial gradients in
+//      the computed styles, and circle, ellipse, rounded rect and arc-command path elements; Vici's
+//      radio dot, switch thumb and spinner excepted.
 // Each part first proves on planted examples that it catches every kind, and the test fails if one
 // slips through. vici/ is Vici's own (Vici checks it) and vendor/ holds other people's libraries; tests/
 // and tools/ are not part of the app. An exception needs its reason, written in EXCEPTIONS below.
-// The same file in all four prototypes; the states to visit are in tests/lib/prototype.mjs.
-// Usage: node tests/hexagon.mjs             (all three parts)
-//        node tests/hexagon.mjs files       (parts 1 and 2 only, no browser)
+// The states to visit are in tests/lib/prototype.mjs (shapeTour).
+// Usage: node tests/shape.mjs             (all three parts)
+//        node tests/shape.mjs files       (parts 1 and 2 only, no browser)
 import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { APP_ROOT, ONLY, launchBrowser, serveStatic, NETWORK_NOISE } from "./lib/harness.mjs";
-import { NAME, hexagonTour } from "./lib/prototype.mjs";
+import { NAME, shapeTour } from "./lib/prototype.mjs";
 
 /**
  * Allowed round things, each with its reason: { file or state, match (a substring of the finding),
- * reason }. Empty: nothing in the app is round.
+ * reason }. Empty: nothing of the app's own is round.
  */
 const EXCEPTIONS = [];
+/** Vici's parts that may be round on the page (its ROUND_ALLOWED): the radio dot, the switch thumb, the spinner. */
+const ROUND_ALLOWED = ["vc-spinner", "vc-radio", "vc-switch"];
 
 const SKIP_DIRS = new Set(["vici", "vendor", "tests", "tools", "node_modules", ".git", ".github"]);
 const KINDS = { ".css": "css", ".html": "html", ".svg": "svg", ".js": "js", ".mjs": "js" };
@@ -37,15 +40,12 @@ function roundRadii(text) {
   const hits = [];
   for (const m of text.matchAll(RADIUS)) {
     const value = m[1].trim();
-    const round = value.split(/[\s/]+/).some((part) => {
+    // Square corners: a radius is 0, a token (every radius token is 0 in Vici 2.0 but round), or nothing.
+    const round = /var\(--vc-radius-round\)/.test(value) || value.split(/[\s/]+/).some((part) => {
+      if (/^var\(--vc-radius-(none|xs|sm|md|lg|xl)\)$/.test(part) || /^(0|0px|0%|0rem|0em|initial|unset|inherit|revert)$/.test(part)) return false;
+      if (/^(calc|min|max|clamp|var)\(/.test(part)) return true;
       const n = parseFloat(part);
-      if (/^calc\(|^var\(|^min\(|^max\(|^clamp\(/.test(part)) return false;
-      if (Number.isNaN(n)) return false;
-      if (/%$/.test(part)) return n >= 25;
-      if (/px$/.test(part)) return n >= 40;
-      if (/r?em$/.test(part)) return n >= 2.5;
-      if (/(vmax|vmin|vh|vw|dvh|svh|lvh|dvw|svw|lvw|vi|vb)$/.test(part)) return true;
-      return false;
+      return Number.isNaN(n) ? false : n !== 0;
     });
     if (round) hits.push(`border-radius: ${value}`);
   }
@@ -59,6 +59,9 @@ function roundRadii(text) {
 function roundPaint(text) {
   const hits = [];
   for (const m of text.matchAll(/(clip-path|shape-outside|offset-path)\s*:\s*[^;}]*\b(circle|ellipse)\(/gi)) hits.push(m[0].slice(0, 80));
+  for (const m of text.matchAll(/(clip-path|shape-outside)\s*:\s*[^;}]*\binset\([^)]*\bround\b/gi)) hits.push(m[0].slice(0, 80));
+  // Polygon and hexagon geometry: Vici 2.0's boxes are square.
+  for (const m of text.matchAll(/(clip-path|shape-outside)\s*:\s*[^;}]*\bpolygon\(|var\(--vc-hex(?:-ratio)?\b|aspect-ratio\s*:\s*1\.1547\b/gi)) hits.push(`polygon or hexagon geometry: ${m[0].slice(0, 60)}`);
   for (const m of text.matchAll(/(?:background(?:-image)?|(?:-webkit-)?mask(?:-image)?)\s*:\s*[^;}]*\b(?:repeating-)?radial-gradient\(/gi)) hits.push(m[0].slice(0, 80));
   return hits;
 }
@@ -74,7 +77,7 @@ function roundDrawing(text) {
     const rx = num("rx") || num("ry");
     const h = num("height");
     const w = num("width");
-    if (rx && ((h && rx >= h / 2 - 0.01) || (w && rx >= w / 2 - 0.01))) hits.push(tag.slice(0, 80));
+    if (rx > 0) hits.push(tag.slice(0, 80));
   }
   // "circle" or "ellipse" handed to something that creates elements: createElementNS(ns, "circle"),
   // the apps' helpers svg("circle", …) and s("ellipse", …), document.createElement("circle").
@@ -123,11 +126,17 @@ const FIXTURES = [
   ["path.setAttribute(\"d\", `M ${x} ${y} A ${r} ${r} 0 0 1 ${x2} ${y}`);", "js"],
   ["el.style.borderRadius = \"50%\";", "js"],
   ["el.style.setProperty(\"border-radius\", \"999px\");", "js"],
+  [".a { border-radius: 6px; }", "css"],
+  [".a { border-radius: var(--vc-radius-round); }", "css"],
+  [".a { clip-path: var(--vc-hex); }", "css"],
+  [".a { clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }", "css"],
+  [".a { clip-path: inset(0 round 8px); }", "css"],
+  ['<svg><rect width="20" height="10" rx="2"/></svg>', "svg"],
   ["const icon = '<svg viewBox=\"0 0 24 24\"><circle cx=\"12\" cy=\"12\" r=\"9\"/></svg>';", "js"]
 ];
 const CLEAN = [
-  [".a { border-radius: var(--vc-radius-md); clip-path: var(--vc-hex); border-radius: 6px; }", "css"],
-  ['<svg><rect width="20" height="10" rx="2"/><polygon points="0,5 3,0 9,0 12,5 9,10 3,10"/><path d="M3 12 L7.5 4.21 H16.5"/></svg>', "svg"],
+  [".a { border-radius: var(--vc-radius-md); border-radius: 0; border-top-left-radius: 0px; }", "css"],
+  ['<svg><rect width="20" height="10"/><path d="M3 12 L7.5 4.21 H16.5"/></svg>', "svg"],
   ["const p = svg(\"polygon\", { points }); el.style.setProperty(\"--x\", \"4px\"); const label = 'Ascending order';", "js"]
 ];
 
@@ -171,7 +180,7 @@ const report = [];
 
 // Part 3: the rendered app -------------------------------------------------------------------------
 /** Runs in the page: everything round that is drawn. Returns findings as strings. */
-function roundInPage() {
+function roundInPage(allowed = []) {
   const out = [];
   const name = (el) => {
     const id = el.id ? `#${el.id}` : "";
@@ -182,6 +191,7 @@ function roundInPage() {
   const px = (v, size) => (/%$/.test(v) ? (parseFloat(v) / 100) * size : parseFloat(v));
   const CORNERS = ["border-top-left-radius", "border-top-right-radius", "border-bottom-right-radius", "border-bottom-left-radius"];
   const look = (el, pseudo) => {
+    if (allowed.some((c) => el.closest?.(`.${c}`))) return;
     const cs = getComputedStyle(el, pseudo);
     if (cs.display === "none") return;
     if (pseudo && (cs.content === "none" || cs.content === "normal")) return;
@@ -196,11 +206,11 @@ function roundInPage() {
         const [a, b = a] = cs.getPropertyValue(c).trim().split(/\s+/);
         const rh = px(a, w);
         const rv = px(b, h);
-        if ((rh > 0 && rh >= w / 2 - 0.5) || (rv > 0 && rv >= h / 2 - 0.5)) { out.push(`${what}: corner radius ${cs.getPropertyValue(c)} on ${Math.round(w)}×${Math.round(h)} px`); break; }
+        if (rh > 0 || rv > 0) { out.push(`${what}: corner radius ${cs.getPropertyValue(c)} on ${Math.round(w)}×${Math.round(h)} px`); break; }
       }
     }
     const clip = cs.clipPath || "";
-    if (/\b(circle|ellipse)\(/.test(clip)) out.push(`${what}: clip-path ${clip.slice(0, 40)}`);
+    if (/\b(circle|ellipse|polygon)\(|\binset\([^)]*\bround\b/.test(clip)) out.push(`${what}: clip-path ${clip.slice(0, 40)}`);
     for (const prop of ["background-image", "mask-image", "-webkit-mask-image"]) {
       const v = cs.getPropertyValue(prop) || "";
       if (/radial-gradient\(/.test(v)) out.push(`${what}: ${prop} with a radial gradient`);
@@ -216,7 +226,7 @@ function roundInPage() {
     const rx = parseFloat(el.getAttribute("rx") || el.getAttribute("ry") || "0");
     const hh = parseFloat(el.getAttribute("height") || "0") || r.height;
     const ww = parseFloat(el.getAttribute("width") || "0") || r.width;
-    if (rx > 0 && (rx >= hh / 2 - 0.01 || rx >= ww / 2 - 0.01)) out.push(`<rect rx="${rx}"> in ${name(el.ownerSVGElement || el)}`);
+    if (rx > 0 && hh > 0 && ww > 0) out.push(`<rect rx="${rx}"> in ${name(el.ownerSVGElement || el)}`);
   }
   for (const el of document.querySelectorAll("path")) if (/[Aa]/.test(el.getAttribute("d") || "")) out.push(`<path> with an arc in ${name(el.ownerSVGElement || el)}`);
   return [...new Set(out)];
@@ -229,15 +239,18 @@ const PLANTED_PAGE = `<!doctype html><html><head><style>
   .ring::after { content: ""; display: block; width: 30px; height: 30px; border-radius: 999px; border: 2px solid #333; }
   .clip { width: 40px; height: 40px; clip-path: circle(50%); background: #333; }
   .dots { width: 80px; height: 40px; background-image: radial-gradient(circle at 1px 1px, #333 1px, transparent 1.4px); }
-  .fine { width: 80px; height: 40px; border-radius: 6px; background: #ccc; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .soft { width: 80px; height: 40px; border-radius: 6px; background: #ccc; }
+  .hex { width: 80px; height: 40px; background: #ccc; clip-path: polygon(25% 0, 75% 0, 100% 50%, 75% 100%, 25% 100%, 0 50%); }
+  .fine { width: 80px; height: 40px; border-radius: 0; background: #ccc; }
+  .vc-spinner { display: block; width: 24px; height: 24px; border-radius: 50%; border: 2px solid #333; }
 </style></head><body>
   <div class="round"></div><div class="pill"></div><div class="bracket"></div><div class="ring"></div>
-  <div class="clip"></div><div class="dots"></div><div class="fine"></div>
+  <div class="clip"></div><div class="dots"></div><div class="soft"></div><div class="hex"></div><div class="fine"></div><span class="vc-spinner"></span>
   <svg width="200" height="60"><circle cx="10" cy="10" r="8"/><ellipse cx="40" cy="10" rx="8" ry="4"/>
     <rect x="60" y="0" width="40" height="20" rx="10"/><path d="M110 20 A10 10 0 0 1 130 20"/>
     <polygon points="140,10 145,1 155,1 160,10 155,19 145,19"/></svg>
 </body></html>`;
-const PLANTED_KINDS = [".round", ".pill", ".bracket", ".ring::after", ".clip", ".dots", "<circle>", "<ellipse>", "<rect rx", "<path> with an arc"];
+const PLANTED_KINDS = [".round", ".pill", ".bracket", ".ring::after", ".clip", ".dots", ".soft", ".hex", "<circle>", "<ellipse>", "<rect rx", "<path> with an arc"];
 
 const filesOnly = ONLY.includes("files");
 if (!filesOnly) {
@@ -247,11 +260,11 @@ if (!filesOnly) {
     {
       const page = await browser.newPage();
       await page.setContent(PLANTED_PAGE);
-      const found = await page.evaluate(roundInPage);
+      const found = await page.evaluate(roundInPage, ROUND_ALLOWED);
       const missed = PLANTED_KINDS.filter((k) => !found.some((f) => f.includes(k)));
-      const wrong = found.filter((f) => f.includes(".fine") || f.includes("polygon"));
+      const wrong = found.filter((f) => f.includes(".fine") || f.includes("vc-spinner"));
       for (const m of missed) failures.push(`self-test: the page check missed a planted example: ${m}`);
-      for (const w of wrong) failures.push(`self-test: the page check flagged a hexagon: ${w}`);
+      for (const w of wrong) failures.push(`self-test: the page check flagged a square box or Vici's spinner: ${w}`);
       report.push(`${missed.length || wrong.length ? "FAIL" : "PASS"}  page check: caught ${PLANTED_KINDS.length - missed.length}/${PLANTED_KINDS.length} planted examples`);
       await page.close();
     }
@@ -269,7 +282,7 @@ if (!filesOnly) {
         const states = [];
         const visit = async (state, { settle = 250 } = {}) => {
           await page.waitForTimeout(settle);
-          const found = await page.evaluate(roundInPage);
+          const found = await page.evaluate(roundInPage, ROUND_ALLOWED);
           let bad = 0;
           for (const f of found) {
             const x = excepted(state, f);
@@ -280,7 +293,7 @@ if (!filesOnly) {
         };
         try {
           await page.goto(server.base);
-          await hexagonTour(page, visit);
+          await shapeTour(page, visit);
         } catch (e) {
           failures.push(`${theme}: the tour stopped: ${String(e.message || e).split("\n")[0]}`);
         }
@@ -298,7 +311,7 @@ if (!filesOnly) {
 
 console.log(report.join("\n"));
 if (failures.length) {
-  console.error(`\n${failures.map((f) => `✗ ${f}`).join("\n")}\n\n${failures.length} round thing(s) or failed self-test(s). Make them hexagons (Vici's --vc-hex, vc-hex, vc-capsule, vc-cell), or add an exception with its reason.`);
+  console.error(`\n${failures.map((f) => `✗ ${f}`).join("\n")}\n\n${failures.length} rounded or polygon shape(s) or failed self-test(s). Make the corners square (Vici 2.0's form rule), or add an exception with its reason.`);
   process.exit(1);
 }
-console.log(`\nNothing round in ${NAME}.`);
+console.log(`\nSquare corners throughout ${NAME}.\nSHAPE OK`);

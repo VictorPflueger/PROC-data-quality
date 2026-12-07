@@ -86,12 +86,21 @@ async function startLive(page) {
   await page.waitForFunction(() => !document.querySelector("#live-dialog[open]"), null, { timeout: 15000 });
 }
 const status = (page) => page.evaluate(() => window.__dq?.state?.run?.status || "none");
+// A key figure as Vici 2.0 draws it: the old value struck through (vc-stat__was), the number, its unit.
 const kpi = (page, id) => page.$eval(`#kpi-${id}`, (e) => {
-  const was = e.querySelector(".kpi-was");
-  return { was: was && !was.hidden ? was.textContent.trim() : "", value: e.querySelector(".kpi-value").textContent.trim(), unit: e.querySelector(".kpi-unit").textContent.trim(), note: e.querySelector(".kpi-note").textContent.trim() };
+  const was = e.querySelector(".vc-stat__was");
+  const box = e.querySelector(".vc-stat__value").cloneNode(true);
+  for (const x of box.querySelectorAll(".vc-stat__was, .vc-stat__unit, .vc-visually-hidden")) x.remove();
+  return { was: was && !was.hidden ? was.firstChild?.textContent.trim() || "" : "", value: box.textContent.trim(), unit: e.querySelector(".vc-stat__unit").textContent.trim(), note: e.querySelector(".vc-stat__note").textContent.trim() };
 });
+// The stepper in the band (Vici 2.0's vc-header).
+const STEP = (n) => `#steps .vc-step__button[data-step="${n}"]`;
 
-/** Takes the presenter's part until the run ends: the recommended path, every draft approved. */
+/**
+ * Takes the presenter's part until the run ends: the bar's main action each time it offers one (Next,
+ * Approve path X with the recommended path, Approve draft k of n). The page never moves by itself, so once
+ * the run has ended the presenter follows it to its last step.
+ */
 async function drive(page, { timeout = 90000 } = {}) {
   const t0 = Date.now();
   // The run begins once the dialog has closed; until then the page is idle.
@@ -99,17 +108,23 @@ async function drive(page, { timeout = 90000 } = {}) {
   for (;;) {
     const s = await status(page);
     if (s !== "running" && s !== "none") {
-      // The page draws on the next animation frame: let it draw the run's end.
-      await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+      // The page draws on the next animation frame: let it draw the run's end, then follow it.
+      await frames(page);
+      for (let k = 0; k < 8 && (await clickNext(page)); k += 1) await frames(page);
       return s;
     }
     if (Date.now() - t0 > timeout) throw new Error("the run did not end in time");
-    const rec = page.locator('.opt[data-recommended="true"] [data-action="approve"]:not([disabled])');
-    if (await rec.count()) { await rec.click(); await page.waitForTimeout(150); continue; }
-    const draft = page.locator('.draft[data-status="pending"] [data-action="approve"]');
-    if (await draft.count()) { await draft.first().click(); await page.waitForTimeout(150); continue; }
+    if (await clickNext(page)) { await page.waitForTimeout(150); continue; }
     await page.waitForTimeout(150);
   }
+}
+
+const frames = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
+async function clickNext(page) {
+  const next = page.locator(".vc-turn [data-dq-next]:visible:not([disabled])");
+  if (!(await next.count())) return false;
+  await next.first().click();
+  return true;
 }
 
 async function download(page, click) {
@@ -143,20 +158,20 @@ if (chosen.includes("run")) {
     // Simulation first: no key dialog, no key check.
     await open(page);
     await page.click("#btn-start");
-    await page.waitForSelector('.stepbar .vc-step__button[data-step="4"]:not([disabled])', { timeout: 10000 });
+    await page.waitForSelector('#steps .vc-step__button[data-step="4"]:not([disabled])', { timeout: 10000 });
     ok(c, "Simulation asks for no key and calls nothing", (await page.locator("#live-dialog[open]").count()) === 0 && log.models === 0 && fake.requests.length === 0);
-    await page.click('.stepbar .vc-step__button[data-step="0"]');
+    await page.click(STEP(0));
     // Live: the dialog asks for the key once and checks it with the free model list.
     await startLive(page);
     ok(c, "the key is checked once with the model list", log.models === 1 && log.modelsKey === KEY, `${log.models} checks`);
     // The run starts once the dialog has closed and the page draws on the next frame.
     const live = await page.waitForFunction(() => document.getElementById("mode-tag")?.textContent.trim() === "LIVE" && !document.getElementById("mode-tag").hidden, null, { timeout: 5000 }).then(() => true, () => false);
     ok(c, "a live run shows LIVE", live, await page.locator("#mode-tag").textContent());
-    ok(c, "a live run shows the AI notice by the step bar and offers no Play", await page.evaluate(() => !document.getElementById("live-notice").hidden && /You are interacting with an AI system/.test(document.getElementById("live-notice").textContent) && document.getElementById("btn-play").hidden));
+    ok(c, "a live run shows the AI notice in the band and offers no Play", await page.evaluate(() => !document.getElementById("live-notice").hidden && /You are interacting with an AI system/.test(document.getElementById("live-notice").textContent) && !document.getElementById("btn-play")));
     const end = await drive(page);
     ok(c, "the live run ends well", end === "done", end);
     ok(c, "every scripted turn was requested, no more", fake.requests.length === built.turns.length, `${fake.requests.length} of ${built.turns.length}`);
-    ok(c, "the page followed the agent to the report", (await page.$eval('.stepbar .vc-step__button[aria-current="step"]', (b) => b.dataset.step)) === "5" && (await page.locator("#step-title").textContent()).trim() === "Done. Nothing was sent.");
+    ok(c, "the presenter followed the agent to the report", (await page.$eval('#steps .vc-step__button[aria-current="step"]', (b) => b.dataset.step)) === "5" && /^Done: .+ approved\. Nothing was sent$/.test((await page.locator("#claim").textContent()).trim()), (await page.locator("#claim").textContent()).trim());
     const fixed = await kpi(page, "fixed");
     const cost = await kpi(page, "cost");
     // At stake a year: the engine's yearly cost if nothing changes, struck through for what the approved path leaves.
@@ -166,9 +181,10 @@ if (chosen.includes("run")) {
     const session = await kpi(page, "session");
     const expected = built.turns.length * turnEur(TURN_USAGE);
     ok(c, "Session cost shows the measured cost, usage × price", session.value === euroCents(expected) && /measured/.test(session.note), `${session.value} (${session.note}) vs ${euroCents(expected)}`);
-    // The key: this tab's session storage only.
-    ok(c, "the key sits in this tab's session storage", (await page.evaluate((k) => sessionStorage.getItem(k), KEYS.apiKey)) === KEY);
-    ok(c, "the key is not in local storage", !(await page.evaluate((k) => Object.keys(localStorage).some((x) => (localStorage.getItem(x) || "").includes(k.slice(0, 20))), KEY)));
+    // The key: this page's memory only (Vici 2.0); no browser storage holds it, under 2.x's key or any other.
+    const stored = (k) => page.evaluate((k) => [localStorage, sessionStorage].some((st) => Object.keys(st).some((x) => (st.getItem(x) || "").includes(k.slice(0, 20)))) || document.cookie.includes(k.slice(0, 20)), k);
+    ok(c, "the key is in no browser storage and no cookie", !(await stored(KEY)) && (await page.evaluate((k) => sessionStorage.getItem(k) === null && localStorage.getItem(k) === null, KEYS.apiKey)));
+    ok(c, "the run used the key held in memory", fake.requests.length > 0);
     ok(c, "the key is not on the page", !(await page.evaluate((k) => document.documentElement.outerHTML.includes(k) || document.body.innerText.includes(k), KEY)));
     ok(c, "the key is not in the console", !log.consoleText.some((x) => x.includes(KEY)));
     ok(c, "the key went to api.anthropic.com only", !log.keyElsewhere.length, log.keyElsewhere.join());
@@ -180,12 +196,22 @@ if (chosen.includes("run")) {
     const v = validate(doc, EXPORT_SCHEMAS.AuditExport, { defs: ALL_DEFS, maxErrors: 5 });
     ok(c, "the audit log is valid against its schema, named for a live run", v.ok !== false && !(v.errors || []).length && /^data-quality-.+-LIVE-audit\.json$/.test(audit.name), `${audit.name} ${JSON.stringify(v.errors || v).slice(0, 200)}`);
     await page.screenshot({ path: path.join(OUT, "live-run-done.png") });
-    // Forget key, from the dialog.
-    await page.click('.stepbar .vc-step__button[data-step="0"]');
+    // Forget key, from the dialog: the dialog then asks for a key again.
+    await page.click(STEP(0));
     await page.click("#btn-live");
     await page.waitForSelector("#btn-forget-key:not([hidden])", { timeout: 5000 });
     await page.click("#btn-forget-key");
-    ok(c, "Forget key removes it", (await page.evaluate((k) => sessionStorage.getItem(k), KEYS.apiKey)) === null);
+    await page.keyboard.press("Escape");
+    await page.click("#btn-live");
+    await page.waitForSelector("#live-dialog[open]", { timeout: 5000 });
+    ok(c, "Forget key removes it from memory", (await page.locator("#btn-forget-key:not([hidden])").count()) === 0 && (await page.inputValue("#api-key-input")) === "" && !(await stored(KEY)));
+    await page.keyboard.press("Escape");
+    // Reloading the page forgets the key too.
+    await page.reload();
+    await page.waitForSelector('html[data-boot="ready"]', { timeout: 20000 });
+    await page.click("#btn-live");
+    await page.waitForSelector("#live-dialog[open]", { timeout: 5000 });
+    ok(c, "a reload forgets the key", (await page.locator("#btn-forget-key:not([hidden])").count()) === 0);
     await page.keyboard.press("Escape");
   } catch (e) { c.FAILED = String(e.message || e).split("\n")[0]; }
   await finish("run", t, fake, c);
@@ -227,7 +253,7 @@ if (chosen.includes("guards")) {
     const first = answers.find((b) => b.tool_use_id === "toolu_g1");
     ok(c, "grouping before a scan is refused as an error", first?.is_error === true && /scan/i.test(String(first.content)), String(first?.content).slice(0, 120));
     ok(c, "the scan after it runs", answers.some((b) => b.tool_use_id === "toolu_g2" && !b.is_error));
-    ok(c, "the run still ends with a report", end === "done" && (await t.page.locator(".report").count()) === 1, end);
+    ok(c, "the run still ends with a report", end === "done" && (await t.page.locator("#dq-report").count()) === 1, end);
   } catch (e) { c.FAILED = String(e.message || e).split("\n")[0]; }
   await finish("guards", t, fake, c);
 }
@@ -252,9 +278,9 @@ if (chosen.includes("unchecked")) {
     const answers = fake.requests.map(({ req }) => req.messages[req.messages.length - 1]).filter((m) => Array.isArray(m?.content)).flatMap((m) => m.content.filter((b) => b.type === "tool_result"));
     const refused = ["toolu_x1", "toolu_x2"].map((id) => answers.find((b) => b.tool_use_id === id));
     ok(c, "the alert with a figure no tool returned is refused twice", refused.every((b) => b?.is_error === true && String(b.content).includes("987,654")), refused.map((b) => String(b?.content).slice(0, 80)).join(" | "));
-    await t.page.click('.stepbar .vc-step__button[data-step="2"]');
-    const tag = t.page.locator(".case-card .unchecked-tag");
-    ok(c, "the third time the case shows with an Unchecked tag naming the figure", (await tag.count()) === 1 && (await tag.getAttribute("title")).includes("987,654"));
+    await t.page.click(STEP(2));
+    const tag = t.page.locator(".vc-exhibit .unchecked-tag").first();
+    ok(c, "the third time the case shows with an Unchecked tag naming the figure", (await t.page.locator(".vc-exhibit .unchecked-tag").count()) === 1 && (await tag.getAttribute("title")).includes("987,654"));
     ok(c, "the run still ends", end === "done", end);
   } catch (e) { c.FAILED = String(e.message || e).split("\n")[0]; }
   await finish("unchecked", t, fake, c);
