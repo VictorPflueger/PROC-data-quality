@@ -370,13 +370,13 @@ function calculateStep(run, ctx) {
   const nothing = fp.paths?.nothing || {};
   const E = Number(c.E) || 0;
   const financing = E > 0 || Number(nothing.gains_cost_eur_per_year) > 0;
-  const claim = financing ? ["Paying early cost ", euro(E), " last year"] : ["About ", `${int(nothing.gains_per_year || 0)} more exceptions`, " a year if nothing changes"];
+  const claim = financing ? ["Paying early costs ", euro(E), " on these records"] : ["About ", `${int(nothing.gains_per_year || 0)} more exceptions`, " a year if nothing changes"];
   const share14 = hist?.closure_14d?.share ?? c.share14 ?? null;
   const rows = financing
     ? [
-      ["Paid too early last year", euro(E), "already paid; no fix gets it back", false],
-      ["Still avoidable", euro(c.unpaid_cost_eur || 0), "on lines not yet paid", false],
-      ["If nothing changes", `${euro(nothing.gains_cost_eur_per_year || 0)} a year`, `about ${int(nothing.gains_per_year || 0)} new exceptions a year against ${int(c.n || 0)} in this case, so it outgrows last year`, true],
+      ["Financing cost of paying early", euro(E), `on the case's ${plural(c.n || 0, "record", "records")}: ${euro(Math.max(0, E - (Number(c.unpaid_cost_eur) || 0)))} already paid, which no fix gets back`, false],
+      ["Still avoidable", euro(c.unpaid_cost_eur || 0), "the part on lines not yet paid", false],
+      ["If nothing changes", `${euro(nothing.gains_cost_eur_per_year || 0)} a year`, `about ${int(nothing.gains_per_year || 0)} new records like these a year at the rate of recent months, each costing what the case's records cost on average`, true],
       ["Orders affected", euro(c.spend_eur || 0), `on ${plural(c.n || 0, "record", "records")}`, false]
     ]
     : [

@@ -59,7 +59,7 @@ function engineRows(run, world) {
     const fp = lastResult(run, "dq_fix_paths");
     const now = fp?.measured_closure_rate;
     const then = fp?.paths?.[ok.decision.option_id]?.projected_closure_rate;
-    if (Number.isFinite(now) && Number.isFinite(then)) rows.push(["Closure rate, company-wide", `${pct1(now)} today, ${pct1(then)} projected after the re-scan: the share of all exceptions logged 14 to 69 days ago that are closed, not only this case's`]);
+    if (Number.isFinite(now) && Number.isFinite(then)) rows.push(["Company-wide closure rate of logged exceptions", `${pct1(now)} today, ${pct1(then)} projected after the re-scan (all exceptions logged 14 to 69 days ago, not only this case's)`]);
   } else rows.push(["Your decision", "Every path was rejected"]);
   return rows;
 }

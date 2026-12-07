@@ -5,6 +5,7 @@
 
 import { indexOf } from "./erp.js";
 import { ruleById } from "./rules.js";
+import { dateOfDay, dayLabel } from "./format.js";
 
 const FIELDS = {
   payment_terms_days: "payment terms (days)",
@@ -43,8 +44,13 @@ export function placeName(world, kind, id) {
 
 /** "Lumen Labware" for supplier 80001. */
 export function supplierName(world, id) {
-  return indexOf(world).suppliers.get(String(id))?.name || null;
+  const s = indexOf(world).suppliers.get(String(id));
+  if (!s?.name) return null;
+  // Two accounts under one name ("Sino MRO GmbH") are told apart by when each was opened.
+  const twin = (world.suppliers || []).some((x) => x !== s && x.name === s.name);
+  return twin && Number.isFinite(s.created_day) ? `${s.name} (account opened ${MONTH_YEAR.format(dateOfDay(s.created_day))})` : s.name;
 }
+const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** "the Lumen Labware contract" for contract 4600000101; with its group when the supplier has more than one. */
 export function contractName(world, id) {
@@ -112,11 +118,13 @@ export function plainText(world, text) {
   });
   // An order line reads as what was ordered ("pH buffer solution 4, 500 ml"); its number stays in the data
   // and the audit log.
-  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => ix.lines.get(id)?.short_text || m);
+  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); return l?.short_text ? (Number.isFinite(l.day) ? `${l.short_text}, ordered ${dayLabel(l.day)}` : l.short_text) : m; });
   // A purchase order by its number reads as "an order".
   out = out.replace(/\b(?:purchase )?order (\d{10})\b/g, (m, id) => ([...ix.lines.values()].some((l) => l.po === id) ? "the order" : m));
   // A contract is the supplier's contract ("the Lumen Labware contract"); its number stays in the data.
   out = out.replace(/\b(?:the )?contract (\d{10})\b/g, (m, id) => contractName(world, id) || m);
+  // A contract number on its own (a table cell) is the contract's name too.
+  out = out.replace(/\b(\d{10})\b(?!\/)/g, (m, id) => (ix.contracts.has(id) ? contractName(world, id) : m));
   // A supplier's account named by its number ("supplier account 80013") becomes the supplier's name.
   out = out.replace(/\b((?:supplier |vendor )?account) (\d{5})\b/g, (m, word, id) => { const name = supplierName(world, id); return name ? `${word} of ${name}` : m; });
   // Sentence by sentence (newlines and paragraphs stay exactly where they are).

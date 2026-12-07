@@ -186,7 +186,7 @@ await runCase("steps", async (c) => {
   const caseTitle = plainText(data.WORLD, exp.alert.title);
   ok(c, "Check shows the case", (await title(page)).startsWith(caseTitle) && (await page.locator(".case-rows").count()) === 1, await title(page));
   await page.click("#btn-cta");
-  ok(c, "Next shows Calculate with last year's cost", (await stepOn(page)) === 3 && (await title(page)) === `Paying early cost ${euro(exp.fixPaths.case.E)} last year`, await title(page));
+  ok(c, "Next shows Calculate with the case's financing cost", (await stepOn(page)) === 3 && (await title(page)) === `Paying early costs ${euro(exp.fixPaths.case.E)} on these records`, await title(page));
   await page.keyboard.press("ArrowRight");
   ok(c, "Propose waits for the decision", (await stepOn(page)) === 4 && (await page.locator(`${REC} [data-action="approve"]:not([disabled])`).count()) === 1);
   await page.keyboard.press("ArrowRight");

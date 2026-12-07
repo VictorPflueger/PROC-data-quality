@@ -88,9 +88,9 @@
 .draft-subject { font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); line-height: 1.3; }
 .draft details summary { cursor: pointer; color: var(--vc-text-link); }
 /* The full draft opens in the page's own scroll, and its table wraps to the panel's width. */
-.draft .md { margin-top: var(--vc-space-2); padding: var(--vc-space-3); background: var(--vc-bg-subtle); font-size: var(--vc-font-size-sm); min-width: 0; }
+.draft .md { max-width: none; margin-top: var(--vc-space-2); padding: var(--vc-space-3); background: var(--vc-bg-subtle); font-size: var(--vc-font-size-sm); min-width: 0; }
 .draft .md table { width: 100%; }
-.draft .md th, .draft .md td { white-space: normal; overflow-wrap: anywhere; }
+.draft .md th, .draft .md td { white-space: normal; }
 .draft-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
 .draft[data-status="approved"] { border-color: var(--vc-text); background: var(--vc-surface-selected); }
 .draft[data-status="rejected"] { color: var(--vc-text-subtle); }
