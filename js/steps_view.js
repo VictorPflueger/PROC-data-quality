@@ -274,7 +274,7 @@ function checkStep(run, ctx) {
   const alert = run.alert;
   const scan = run.scans[run.scans.length - 1];
   const n = alert?.exceptions ?? (scan ? scanFacts(world, scan).n : 0);
-  const claim = alert ? claimOf(plainText(world, alert.title), `${int(alert.exceptions)} exceptions`) : ["The agent tests a cause for ", `${int(n)} exceptions`, ""];
+  const claim = alert ? claimOf(plainText(world, alert.title), `${int(alert.exceptions)} exceptions`) : ["The agent tests a cause for the scan's ", `${int(n)} exceptions`, ""];
   const story = panel(AGENT,
     chain.length ? h("ol", { class: "chain" }, chain.slice(-6).map(([kind, label, text, ai]) => h("li", { dataset: { kind } },
       h("span", { class: "chain-label" }, label, ai ? aiTag() : null),
