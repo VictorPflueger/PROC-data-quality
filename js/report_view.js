@@ -76,7 +76,7 @@ export function buildReport(run, world, caseTitle = "The case") {
     rows.push(["Review of the AI's suggestions", `${d.filter((x) => x.decision === "approved").length} of ${d.length} approved`, "You"]);
   }
   rows.push(["The decision", decision, "You"]);
-  for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
+  for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}${d.recipient ? `, to ${plainText(world, d.recipient)}` : ""}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
   const id = "dq-report";
   return h("article", {
     class: "vc-report", id, lang: "en-GB", dataset: { theme: "light", vcFooterStart: `Created with ${APP.name}\n${SITE}`, vcFooterEnd: "Built by Victor Pflüger · page ", vcFooterOf: " of " }
@@ -84,7 +84,7 @@ export function buildReport(run, world, caseTitle = "The case") {
     h("section", { class: "vc-report__page vc-report__cover", "aria-labelledby": `${id}-title` },
       h("p", { class: "vc-report__brand" }, icon("check"), APP.name),
       h("div", { class: "vc-report__heading" },
-        h("h2", { class: "vc-report__title", id: `${id}-title` }, `${caseTitle}: from a tip to a costed fix`),
+        h("h2", { class: "vc-report__title", id: `${id}-title` }, /[?!]$/.test(caseTitle) ? `${caseTitle} From a tip to a costed fix` : `${caseTitle}: from a tip to a costed fix`),
         h("p", { class: "vc-report__subtitle" }, "What the agent found, what it costs and what a person decided. Nothing was sent."),
         h("p", { class: "vc-cluster vc-cluster--sm" },
           h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "AI-generated summary for discussion"),

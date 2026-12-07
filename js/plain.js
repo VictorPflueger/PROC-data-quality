@@ -112,13 +112,16 @@ export function plainText(world, text) {
   out = out.replace(/\b(?:rule )?(DQ-\d{2})\b/g, (m, id) => (LABELS[id] ? `${m.startsWith("rule ") ? "the rule " : ""}‘${LABELS[id]}’` : m));
   // "(supplier 80001)" after the supplier's own name is noise: drop it.
   out = out.replace(/\s*\(supplier (\d{5})\)/g, (m, id) => (ix.suppliers.has(id) ? "" : m));
+  // Record keys of the exception log: "80012@3000" (a supplier in a company code), "30041+80013" (a pair).
+  out = out.replace(/\b(\d{5})@(\d{4})\b/g, (m, id, cc) => { const name = supplierName(world, id); const city = placeName(world, "company_code", cc); return name ? (city ? `${name} in ${city}` : name) : m; });
+  out = out.replace(/\b(\d{5})\+(\d{5})\b/g, (m, a, b) => { const x = supplierName(world, a); const y = supplierName(world, b); return x && y ? `${x} and ${y}` : m; });
   out = out.replace(/\bsupplier (\d{5})\b/g, (m, id) => {
     const name = supplierName(world, id);
     return name ? name : m;
   });
   // An order line reads as what was ordered ("pH buffer solution 4, 500 ml"); its number stays in the data
   // and the audit log.
-  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); return l?.short_text ? (Number.isFinite(l.day) ? `${l.short_text}, ordered ${dayLabel(l.day)}` : l.short_text) : m; });
+  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); if (!l?.short_text) return m; const twin = [...ix.lines.values()].some((x) => x !== l && x.short_text === l.short_text && x.day === l.day); return `${l.short_text}${Number.isFinite(l.day) ? `, ordered ${dayLabel(l.day)}` : ""}${twin ? `, item ${l.item}` : ""}`; });
   // A purchase order by its number reads as "an order".
   out = out.replace(/\b(?:purchase )?order (\d{10})\b/g, (m, id) => ([...ix.lines.values()].some((l) => l.po === id) ? "the order" : m));
   // A contract is the supplier's contract ("the Lumen Labware contract"); its number stays in the data.
@@ -146,7 +149,9 @@ export function plainText(world, text) {
   out = out.replace(/\bU\d{3}\b/g, (id) => (ix.users.has(id) ? personName(world, id) : id));
   out = out.replace(/\b([a-z]+(?:_[a-z]+)+)\b/g, (m) => FIELDS[m] || m);
   // "VAT ID" is the system's word; British purchasing says VAT number.
-  out = out.replace(/\bVAT IDs\b/g, "VAT numbers").replace(/\bVAT ID\b/g, "VAT number");
+  out = out.replace(/\bVAT IDs\b/gi, "VAT numbers").replace(/\bVAT ID\b/gi, "VAT number");
+  // British spelling in every text the page shows, the scripted AI's included.
+  out = out.replace(/\bcatalog(s?)\b/g, "catalogue$1").replace(/\bCatalog(s?)\b/g, "Catalogue$1");
   out = out.replace(/the the /g, "the ").replace(/\b([A-Z]\.)\./g, "$1");
   return out;
 }

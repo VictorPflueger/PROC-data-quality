@@ -154,3 +154,4 @@
 /* Propose on a phone: the comparison scrolls sideways, and this line says so. */
 .options-hint { margin: 0 0 var(--vc-space-2); color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 @media (min-width: 48rem) { .options-hint { display: none; } }
+.facts-note, .options-absent { margin: var(--vc-space-2) 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }

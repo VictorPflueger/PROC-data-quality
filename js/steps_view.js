@@ -103,6 +103,7 @@ function toolSentence(x, world) {
       const by = (i.by || []).map((k) => KEY_WORDS[k] || k).join(" and ");
       if (!r.groups_total) return `Grouped them by ${by}`;
       if (r.groups_total === 1) return `Grouped them by ${by}: all ${int(r.base?.exceptions || 0)} in one group`;
+      if ((r.groups?.[0]?.exceptions || 0) >= (r.base?.exceptions || 0)) return `Grouped them by ${by}: one group holds all ${int(r.base?.exceptions || 0)}`;
       return `Grouped them by ${by}: ${int(r.groups_total)} groups, the largest holds ${int(r.groups?.[0]?.exceptions || 0)} of ${int(r.base?.exceptions || 0)}`;
     }
     case "erp_query": return `Looked up ${PRODUCT_WORDS[i.product] || "records"}`;
@@ -229,9 +230,10 @@ function spotStep(run, ctx) {
   const scanned = scan.rules?.length || 15;
   const claim = f.n ? [`${cap(spell(fired))} ${fired === 1 ? "rule flags" : "rules flag"} `, `${int(f.n)} ${word}`, ` in ${scope}`] : ["No rule flags anything in ", scope, ""];
   const facts = h("dl", { class: "facts" },
-    h("div", {}, h("dt", {}, "Orders on these lines"), h("dd", {}, `${euro(f.spend)} on ${plural(f.lines, "line", "lines")}`)),
+    h("div", {}, h("dt", {}, "Orders on every flagged line"), h("dd", {}, `${euro(f.spend)} on ${plural(f.lines, "line", "lines")}`)),
     f.before ? h("div", {}, h("dt", {}, "Flagged before, still open"), h("dd", {}, `${int(f.before)}; the oldest has waited ${plural(f.oldestDays, "day", "days")}`)) : null,
-    f.fresh ? h("div", {}, h("dt", {}, "New today"), h("dd", {}, int(f.fresh))) : null);
+    f.fresh ? h("div", {}, h("dt", {}, "New today"), h("dd", {}, int(f.fresh))) : null,
+    h("p", { class: "facts-note" }, "These are the whole scan's totals. The figures top right are the case the agent narrows them to in Check."));
   return {
     claim,
     sub: `It ran ${scanned >= 15 ? "all fifteen rules" : `${spell(scanned)} of the fifteen rules`} over ${scope === "all the data" ? "all the data" : `the data of ${scope}`}. An exception is a record that breaks a rule.`,
@@ -266,7 +268,8 @@ function checkStep(run, ctx) {
     else if ((x.kind === "say" || x.kind === "finding" || x.kind === "confirmed") && x.text) chain.push(["say", "Found", strip(plainText(world, x.text)), true]);
   }
   // Every record the agent opened, and, once the case exists, how many of them are the case's own (exhibit 2.1).
-  const own = run.alert && Number.isFinite(run.alert.records_read) && run.alert.records_read !== reads ? `, ${int(run.alert.records_read)} of them in the case,` : "";
+  if (run.alert && Number.isFinite(run.alert.records_read) && run.alert.records_read > reads) reads = run.alert.records_read;
+  const own = run.alert && Number.isFinite(run.alert.records_read) && run.alert.records_read < reads ? `, ${int(run.alert.records_read)} of them in the case,` : "";
   if (reads) chain.push(["check", "Read", `${plural(reads, "record", "records")}${own} to see what the exceptions have in common`, false]);
   const alert = run.alert;
   const scan = run.scans[run.scans.length - 1];
@@ -303,7 +306,7 @@ function caseExhibit(alert, world, run) {
     h("div", { class: "is-point" }, h("dt", {}, "Root cause", aiTag()), h("dd", {}, plainText(world, alert.root_cause))),
     h("div", {}, h("dt", {}, "Who must act"), h("dd", {}, h("ul", { class: "people" }, (alert.routing || []).map((r) =>
       h("li", {}, h("span", {}, personLine(world, r.person)), h("span", { class: "count" }, plural(r.count, "exception", "exceptions"))))))),
-    h("div", {}, h("dt", {}, "Evidence"), h("dd", {}, `${int(alert.exceptions)} exceptions on ${euro(alert.spend_eur)} of orders, ${alert.share >= 0.9995 ? "all" : `${pct1(alert.share)}`} with one ${group}; ${plural(alert.records_read, "record", "records")} of the case read.`)),
+    h("div", {}, h("dt", {}, "Evidence"), h("dd", {}, `${int(alert.exceptions)} exceptions on ${euro(alert.spend_eur)} of orders, all with one ${group}${alert.share < 0.9995 && alert.share > 0 ? `: ${pct1(alert.share)} of the ${int(Math.round(alert.exceptions / alert.share))} the check grouped` : ""}; ${plural(alert.records_read, "record", "records")} of the case read.`)),
     h("div", {}, h("dt", {}, "Fix at the source", aiTag()), h("dd", {}, plainText(world, alert.fix_at_source))),
     review ? h("div", {}, h("dt", {}, "Your review"), h("dd", {}, `${int(review.filter((d) => d.decision === "approved").length)} of ${int(review.length)} AI suggestions approved`)) : null);
   return exhibit("2.1", h("span", {}, "The case: its cause, who must act and the fix ", uncheckedTag(alert.unchecked)), rows,
@@ -480,10 +483,12 @@ function proposeStep(run, ctx) {
   else if (ok) {
     const f = ok.option?.figures || {};
     const left = Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0));
-    claim = atStake > 0 ? [`Path ${ok.decision.option_id} leaves `, `${euro(left)} a year`, " at stake"] : [`Path ${ok.decision.option_id} fixes `, `${int(f.closed || 0)} of ${int(n)} records`, ""];
-  } else claim = atStake > 0 ? [`${cap(spell(o.options.length))} fixes, or keep paying `, `${euro(atStake)} a year`, ""] : [`${cap(spell(o.options.length))} ways to fix `, `${int(n)} records`, ", or leave them"];
+    claim = atStake > 0 ? [`Path ${ok.decision.option_id} leaves `, `${euro(left)} a year`, Number(f.prevents_after_days) > 0 ? ` at stake from day ${int(f.prevents_after_days)}` : " at stake"] : [`Path ${ok.decision.option_id} fixes `, `${int(f.closed || 0)} of ${int(n)} records`, ""];
+  } else claim = atStake > 0 ? [`${cap(spell(o.options.length))} fixes, or keep paying `, `${euro(atStake)} a year`, ""] : [`${cap(spell(o.options.length))} ways to act on `, `${int(n)} records`, ", or leave them"];
+  const absent = ["A", "B", "C", "D"].filter((x) => !o.options.some((p) => p.id === x));
+  const absentNote = absent.length ? h("p", { class: "options-absent" }, `The engine knows four fix paths, A to D; ${absent.length === 1 ? `path ${absent[0]} does` : `paths ${absent.join(" and ")} do`} not apply to this case.`) : null;
   const hint = h("p", { class: "options-hint" }, `On a narrow screen the table scrolls sideways: ${o.options.length} paths and Do nothing sit side by side${rec ? `, path ${rec.id} recommended` : ""}.`);
-  const body = [exhibit("4.1", h("span", {}, `The fix paths next to doing nothing, as the engine costs them; the agent recommends path ${rec ? rec.id : ""}`, aiTag(), uncheckedTag(o.unchecked)), [hint, table],
+  const body = [exhibit("4.1", h("span", {}, `The fix paths next to doing nothing, as the engine costs them; the agent recommends path ${rec ? rec.id : ""}`, aiTag(), uncheckedTag(o.unchecked)), [absentNote, hint, table],
     "the rule engine costs each path; the agent chose them and recommends one.", { extra: "options-exhibit" })];
   let turn;
   if (open) {

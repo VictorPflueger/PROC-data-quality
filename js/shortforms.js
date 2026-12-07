@@ -9,7 +9,8 @@ export const SHORT_FORMS = {
   ERP: "enterprise resource planning",
   MRO: "maintenance, repair and operations",
   MRP: "material requirements planning",
-  SAS: "a French form of company"
+  SAS: "a French form of company",
+  SARL: "a French form of limited company"
 };
 const TOKEN = new RegExp(`(?<![\\p{L}\\p{N}])(${Object.keys(SHORT_FORMS).join("|")})(?![\\p{L}\\p{N}])`, "gu");
 const SKIP = "[data-vc-verbatim], code, pre, blockquote, q, cite, script, style, [hidden]";
