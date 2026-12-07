@@ -12,7 +12,7 @@ const FIELDS = {
   material_group: "material group",
   requester: "requester",
   created_by: "created by",
-  vat_id: "VAT ID",
+  vat_id: "VAT number",
   bank_country: "bank country"
 };
 
@@ -46,6 +46,16 @@ export function supplierName(world, id) {
   return indexOf(world).suppliers.get(String(id))?.name || null;
 }
 
+/** "the Lumen Labware contract" for contract 4600000101; with its group when the supplier has more than one. */
+export function contractName(world, id) {
+  const ix = indexOf(world);
+  const k = ix.contracts.get(String(id));
+  if (!k) return null;
+  const supplier = supplierName(world, k.supplier) || "supplier's";
+  const many = (world.contracts || []).filter((x) => x.supplier === k.supplier).length > 1;
+  return `the ${supplier} contract${many && k.material_group ? ` for ${k.material_group}` : ""}`;
+}
+
 /** "Payment terms too short" for DQ-07. */
 export const ruleName = (id) => ruleById(id)?.name || id;
 
@@ -55,7 +65,7 @@ const LABELS = {
   "DQ-01": "Contract not referenced", "DQ-02": "Material group missing", "DQ-03": "Group differs from master",
   "DQ-04": "Requester missing", "DQ-05": "Requester had left", "DQ-06": "Payment terms missing",
   "DQ-07": "Payment terms too short", "DQ-08": "Blocked supplier", "DQ-09": "No terms in company code",
-  "DQ-10": "VAT ID wrong or missing", "DQ-11": "Bank missing or foreign", "DQ-12": "Duplicate supplier",
+  "DQ-10": "VAT number wrong or missing", "DQ-11": "Bank missing or foreign", "DQ-12": "Duplicate supplier",
   "DQ-13": "Material without group", "DQ-14": "Contract owner gone", "DQ-15": "Contract not valid"
 };
 /** The rule's name as the screen shows it: "Payment terms too short" for DQ-07. */
@@ -100,6 +110,10 @@ export function plainText(world, text) {
     const name = supplierName(world, id);
     return name ? name : m;
   });
+  // A contract is the supplier's contract ("the Lumen Labware contract"); its number stays in the data.
+  out = out.replace(/\b(?:the )?contract (\d{10})\b/g, (m, id) => contractName(world, id) || m);
+  // A supplier's account named by its number ("supplier account 80013") becomes the supplier's name.
+  out = out.replace(/\b((?:supplier |vendor )?account) (\d{5})\b/g, (m, word, id) => { const name = supplierName(world, id); return name ? `${word} of ${name}` : m; });
   // Sentence by sentence (newlines and paragraphs stay exactly where they are).
   out = out.replace(/[^.!?\n]+[.!?]*/g, (s) => s
     .replace(/\b(?:in |at )?company code (\d{4})\b/g, (m, id) => {
@@ -118,6 +132,8 @@ export function plainText(world, text) {
   });
   out = out.replace(/\bU\d{3}\b/g, (id) => (ix.users.has(id) ? personName(world, id) : id));
   out = out.replace(/\b([a-z]+(?:_[a-z]+)+)\b/g, (m) => FIELDS[m] || m);
+  // "VAT ID" is the system's word; British purchasing says VAT number.
+  out = out.replace(/\bVAT IDs\b/g, "VAT numbers").replace(/\bVAT ID\b/g, "VAT number");
   out = out.replace(/the the /g, "the ").replace(/\b([A-Z]\.)\./g, "$1");
   return out;
 }

@@ -12,7 +12,7 @@ import { euro, int, pct1 } from "./format.js";
 import { RULES, PRODUCTS } from "./rules.js";
 import { itemsOf, lastResult, approved, rejectedIds } from "./run_model.js";
 import { scanFacts, recordsWord, severityTone } from "./facts.js";
-import { plainText, personLine, personName, scopeText, ruleLabel } from "./plain.js";
+import { plainText, personLine, scopeText, ruleLabel } from "./plain.js";
 import { KIND_LABELS } from "./drafts.js";
 import { buildReport } from "./report_view.js";
 
@@ -299,14 +299,12 @@ function caseExhibit(alert, world, run) {
     h("div", { class: "is-point" }, h("dt", {}, "Root cause", aiTag()), h("dd", {}, plainText(world, alert.root_cause))),
     h("div", {}, h("dt", {}, "Fix at the source", aiTag()), h("dd", {}, plainText(world, alert.fix_at_source))),
     h("div", {}, h("dt", {}, "Who must act"), h("dd", {}, h("ul", { class: "people" }, (alert.routing || []).map((r) =>
-      h("li", {}, h("span", { class: "vc-avatar vc-avatar--xs", "aria-hidden": "true" }, initials(personName(world, r.person))), h("span", {}, personLine(world, r.person)), h("span", { class: "count" }, plural(r.count, "exception", "exceptions"))))))),
+      h("li", {}, h("span", {}, personLine(world, r.person)), h("span", { class: "count" }, plural(r.count, "exception", "exceptions"))))))),
     h("div", {}, h("dt", {}, "Evidence"), h("dd", {}, `${int(alert.exceptions)} exceptions on ${euro(alert.spend_eur)} of orders. ${alert.share >= 0.9995 ? "All of them" : `${pct1(alert.share)} of them`} share one ${group}; the agent read ${plural(alert.records_read, "record", "records")}.`)),
     review ? h("div", {}, h("dt", {}, "Your review"), h("dd", {}, `${int(review.filter((d) => d.decision === "approved").length)} of ${int(review.length)} AI suggestions approved`)) : null);
   return exhibit("2.1", h("span", {}, "The case: its cause, the fix and who must act ", uncheckedTag(alert.unchecked)), rows,
     `the agent's check of ${plural(alert.records_read, "record", "records")}; the cause and the fix are the AI's words, the counts and sums the engine's.`);
 }
-
-const initials = (name) => String(name || "?").replace(/^the /, "").split(/[\s.]+/).filter(Boolean).slice(0, 2).map((s) => s[0].toUpperCase()).join("");
 
 function reviewExhibit(run, ctx) {
   const { handlers, ui } = ctx;
@@ -322,9 +320,10 @@ function reviewExhibit(run, ctx) {
       type: "button", class: ["vc-button", "vc-button--sm", c === value ? "vc-button--secondary" : "vc-button--ghost"], "aria-pressed": c === value ? "true" : "false", disabled: done,
       dataset: { action: value === "approved" ? "approve" : "reject" },
       on: { click: () => { choice.set(it.line_id, value); handlers.onRerender(); } }
-    }, label, h("span", { class: "vc-visually-hidden" }, ` ${it.short_text}`));
+    }, label, h("span", { class: "vc-visually-hidden", dataset: { vcVerbatim: "" } }, ` ${it.short_text}`));
     return h("tr", { dataset: { line: it.line_id } },
-      h("th", { scope: "row" }, it.short_text),
+      // The order line's own words, as the record holds them ("V-belt SPA 1500"): a quotation, not the page's.
+      h("th", { scope: "row", dataset: { vcVerbatim: "" } }, it.short_text),
       h("td", {}, it.group_name || it.group),
       h("td", {}, ({ high: "High", medium: "Medium", low: "Low" })[it.confidence] || it.confidence),
       h("td", {}, h("span", { class: "review-actions" }, btn("approved", "Approve"), btn("rejected", "Reject"))));
@@ -440,7 +439,9 @@ function proposeStep(run, ctx) {
     cells: { fixes: `0 of ${int(n)}`, avoids: atStake > 0 ? `nothing; ${euro(atStake)} a year goes on` : "nothing", prevents: `grows by about ${int(nf.gains_per_year || 0)} exceptions a year`, costs: `${euro(0)} now` },
     status: nothingStatus
   });
+  // The exhibit's one point is the recommended path's head; its cells below carry the column's ink (is-rec).
   const point = (c) => (c.rec ? "is-point" : "");
+  const recCol = (c) => (c.rec ? "is-rec" : "");
   const actions = (c) => {
     if (c.status === "approved") return h("span", { class: "opt-status" }, icon("check"), c.id === "nothing" ? "Risk accepted" : "Approved");
     if (c.status === "rejected") return h("span", { class: "opt-status" }, "Rejected");
@@ -459,7 +460,7 @@ function proposeStep(run, ctx) {
       h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { action: "reject" }, disabled: !open, on: { click: () => handlers.onDecide(c.id, "rejected") } }, "Reject", h("span", { class: "vc-visually-hidden" }, ` path ${c.id}`)));
   };
   // The row names are for screen readers; on screen each column reads top to bottom under its path.
-  const row = (label, cell) => h("tr", { "aria-label": label }, cols.map((c) => h("td", { class: point(c), dataset: { path: c.id, status: c.status } }, cell(c))));
+  const row = (label, cell) => h("tr", { "aria-label": label }, cols.map((c) => h("td", { class: recCol(c), dataset: { path: c.id, status: c.status } }, cell(c))));
   const line = (k, v) => h("span", { class: "opt-line" }, h("strong", {}, `${k} `), v);
   const table = h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact options-table" },
     h("thead", {}, h("tr", {},

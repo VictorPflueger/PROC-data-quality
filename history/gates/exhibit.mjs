@@ -5,7 +5,8 @@
 //   one h1.vc-claim with a <mark>; 2 to 4 [data-vc-kpi] vc-stat figures inside one .vc-figures; every
 //   figure.vc-exhibit with a vc-exhibit__no number, a vc-exhibit__source line and at most one .is-point;
 //   on the decision step a vc-turn region labelled "Your turn"; the byline (.vc-byline) after the main content;
-//   recordIdProblems(document.body.innerText, ids of data/world.js) empty.
+//   recordIdProblems(document.body.innerText, ids of data/world.js) empty; shortFormProblems of the step (band,
+//   screen and foot) empty, so every short form is written out where the step first shows it.
 // Idle: for each step of the default case, waits IDLE_MS (default 30000) with no input and checks the same step is
 //   current, the same claim shows and no countdown or "playing" words appear.
 // Storage: a fresh context walks every step of the default case and decides along the recommended path, then
@@ -18,12 +19,13 @@ const VICI = process.env.VICI_DIR || path.resolve(APP, "..", "ViciDesign");
 const { launchBrowser, serveStatic } = await import(pathToFileURL(path.join(APP, "tests/lib/harness.mjs")).href);
 const { recordIdProblems } = await import(pathToFileURL(path.join(VICI, "scripts/lib/ids.mjs")).href);
 const { storedKeyProblems } = await import(pathToFileURL(path.join(VICI, "scripts/lib/storage.mjs")).href);
+const { shortFormProblems } = await import(pathToFileURL(path.join(VICI, "scripts/lib/shortforms.mjs")).href);
 const CASES = (process.env.DQ_CASES || "early-pay,punchout,unclassified,requester,onboarding,duplicate").split(",");
 const STEPS = [0, 1, 2, 3, 4, 5];
 const DECISION_STEP = 4;
 const IDLE_MS = Number(process.env.IDLE_MS || 30000);
-const server = await serveStatic(APP, 0).catch(() => serveStatic(APP, 8000 + Math.floor(Math.random() * 900)));
-const base = server.base.replace(/:0\//, "/");
+const server = await serveStatic(APP, 8000 + Math.floor(Math.random() * 900));
+const base = server.base;
 const browser = await launchBrowser();
 const fail = [];
 const note = (where, what) => fail.push(`${where}: ${what}`);
@@ -33,7 +35,7 @@ async function open(ctx, q) {
   const errors = [];
   page.on("pageerror", (e) => errors.push(String(e)));
   await page.goto(`${base}?${q}&guide=0`, { waitUntil: "load" });
-  await page.waitForSelector(".vc-claim", { timeout: 15000 }).catch(() => {});
+  await page.waitForSelector('html[data-boot="ready"]', { timeout: 20000 }).catch(() => {});
   await page.waitForTimeout(400);
   return { page, errors };
 }
@@ -67,6 +69,8 @@ async function layout(page) {
       exhibits, turns: turn.map((t) => ({ region: t.getAttribute("role") === "region", label: t.getAttribute("aria-label") })),
       byline: !!byline && (!main || !!(main.compareDocumentPosition(byline) & Node.DOCUMENT_POSITION_FOLLOWING) || !!byline.closest(".vc-screen__foot")),
       text: document.body.innerText, ids: [...ids],
+      // The step as a visitor reads it, for the short forms: the band, the screen and its foot (closed dialogs left out).
+      html: [q(".vc-header"), q("main"), q(".vc-screen__foot")].filter(Boolean).map((e) => e.outerHTML).join(" ").replace(/<!--[\s\S]*?-->/g, ""),
     };
   });
 }
@@ -90,6 +94,8 @@ for (const c of CASES) {
     if (!L.byline) note(where, "byline missing or not after the content");
     const ids = recordIdProblems(L.text, L.ids);
     if (ids.length) note(where, ids.slice(0, 3).join("; "));
+    const sf = shortFormProblems(L.html);
+    if (sf.length) note(where, sf.slice(0, 3).join("; "));
     if (CLOCKISH.test(L.text)) note(where, `words of a walk: ${L.text.match(CLOCKISH)[0]}`);
     if (c === CASES[0]) {
       await page.waitForTimeout(IDLE_MS);
@@ -109,7 +115,7 @@ for (const c of CASES) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 720 } });
   const page = await ctx.newPage();
   await page.goto(`${base}?guide=0`, { waitUntil: "load" });
-  await page.waitForSelector(".vc-claim", { timeout: 15000 });
+  await page.waitForSelector('html[data-boot="ready"]', { timeout: 20000 });
   for (let i = 0; i < 40; i++) {
     const done = await page.evaluate(() => /Nothing was sent/i.test(document.body.innerText));
     if (done) break;

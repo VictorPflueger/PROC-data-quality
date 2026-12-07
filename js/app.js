@@ -9,6 +9,7 @@
 import { bus, newRunId } from "./events.js";
 import { emptyRun, applyEvent, STEPS, approved } from "./run_model.js";
 import { viewStep } from "./steps_view.js";
+import { writeOutShortForms } from "./shortforms.js";
 import { createKpis, previewOf } from "./kpis.js";
 import { createSimulationPlayer } from "./simulation.js";
 import { createLiveAgent } from "./agent.js";
@@ -189,6 +190,7 @@ export async function initApp() {
     }
     lastStep = state.step;
     renderKpis();
+    writeOutShortForms(document.getElementById("main"));
   }
 
   /** The claim: its words, with its figure under the highlighter (Vici.figure draws it when it changes). */

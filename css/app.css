@@ -79,24 +79,6 @@
 .cost-table td.vc-num { white-space: nowrap; font-variant-numeric: tabular-nums; }
 
 /* ---- step 4: the fix paths -------------------------------------------------------------------------- */
-.rec-note { margin: 0 0 var(--vc-space-4); color: var(--vc-text-muted); }
-.options { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr)); gap: var(--vc-space-4); align-items: start; }
-.opt { display: grid; gap: var(--vc-space-3); align-content: start; padding: var(--vc-space-4); border: var(--vc-stroke-thin) solid var(--vc-border); border-top: var(--vc-stroke-thick) solid var(--vc-border-strong); background: var(--vc-surface); color: var(--vc-text-muted); }
-.opt > * { margin: 0; }
-.opt.is-point { border-top-color: var(--vc-text); color: var(--vc-text); background: var(--vc-surface-raised); }
-.opt-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--vc-space-2) var(--vc-space-3); }
-.opt-head h3 { margin: 0; font-size: var(--vc-font-size-lg); line-height: 1.25; color: var(--vc-text); flex: 1 1 10rem; }
-.opt-letter { font-family: var(--vc-font-display); font-size: var(--vc-font-size-xl); font-weight: var(--vc-weight-semibold); color: var(--vc-text); }
-.opt-desc { line-height: 1.45; }
-.opt-figs { display: grid; gap: var(--vc-space-1); margin: 0; padding-block: var(--vc-space-2); border-block: var(--vc-stroke-thin) solid var(--vc-border-subtle); }
-.opt-figs > div { display: grid; grid-template-columns: 5.5rem minmax(0, 1fr); gap: var(--vc-space-2); }
-.opt-figs dt { font-weight: var(--vc-weight-semibold); }
-.opt-figs dd { margin: 0; font-variant-numeric: tabular-nums; color: var(--vc-text); }
-.opt-risk { font-size: var(--vc-font-size-sm); }
-.opt-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
-.opt-status { display: flex; align-items: center; gap: var(--vc-space-2); font-weight: var(--vc-weight-semibold); color: var(--vc-text); }
-.opt[data-status="approved"] { border-color: var(--vc-text); background: var(--vc-surface-selected); }
-.opt[data-status="rejected"], .opt[data-status="closed"] { opacity: 0.62; }
 
 /* ---- step 5: drafts and the report ------------------------------------------------------------------ */
 .drafts { display: grid; gap: var(--vc-space-4); }
@@ -108,7 +90,7 @@
 .draft .md { max-height: 18rem; overflow: auto; margin-top: var(--vc-space-2); padding: var(--vc-space-3); background: var(--vc-bg-subtle); font-size: var(--vc-font-size-sm); }
 .draft-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
 .draft[data-status="approved"] { border-color: var(--vc-text); background: var(--vc-surface-selected); }
-.draft[data-status="rejected"] { opacity: 0.62; }
+.draft[data-status="rejected"] { color: var(--vc-text-subtle); }
 .draft-status { font-weight: var(--vc-weight-semibold); }
 .report-exhibit .vc-report { max-height: none; }
 
@@ -135,28 +117,24 @@
 }
 
 /* ---- step 4 as one table: a column per path, the recommended one the exhibit's point ----------------- */
-.options-table { table-layout: fixed; }
+.options-table { table-layout: fixed; font-size: var(--vc-font-size-sm); }
 .options-table th, .options-table td { vertical-align: top; }
+.options-table thead th { white-space: normal; padding-bottom: var(--vc-space-2); }
 .options-table td { color: var(--vc-text-muted); font-variant-numeric: tabular-nums; }
-.options-table td.is-point, .options-table th.is-point { color: var(--vc-text); }
+.options-table td.is-rec, .options-table th.is-point { color: var(--vc-text); }
 .options-table thead th.is-point { box-shadow: inset 0 var(--vc-stroke-thick) 0 var(--vc-text); }
-.options-table .opt-badge { display: inline-flex; flex-wrap: wrap; gap: var(--vc-space-1); margin-inline-start: var(--vc-space-2); font-weight: var(--vc-weight-regular); vertical-align: middle; }
-.options-table .opt-risk { display: block; margin-top: var(--vc-space-1); color: var(--vc-text-muted); }
+.options-table .opt-risk { display: block; margin-top: var(--vc-space-1); color: var(--vc-text-muted); font-size: var(--vc-font-size-xs); }
 .options-table td[data-status="approved"], .options-table th[data-status="approved"] { background: var(--vc-surface-selected); color: var(--vc-text); }
-.options-table td[data-status="rejected"], .options-table td[data-status="closed"] { opacity: 0.62; }
+/* A rejected or closed path recedes in Vici's subtle ink (5.9:1 on panels), never in opacity, so it stays readable. */
+.options-table td[data-status="rejected"], .options-table td[data-status="closed"] { color: var(--vc-text-subtle); }
 .nothing-reason { display: flex; gap: var(--vc-space-2); }
 .nothing-reason .vc-input { min-width: 0; flex: 1 1 6rem; }
 .nothing-reason .vc-button { flex: none; }
+.options-table .opt-status { display: flex; align-items: center; gap: var(--vc-space-2); font-weight: var(--vc-weight-semibold); color: var(--vc-text); }
+.options-table .opt-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
 .options-table .opt-call { display: block; margin-top: var(--vc-space-2); font-weight: var(--vc-weight-regular); }
-.options-table thead th { white-space: normal; }
-.options-table { font-size: var(--vc-font-size-sm); }
-.options-table .opt-rec { font-weight: var(--vc-weight-regular); }
 .options-table .opt-line { display: block; }
 .options-table .opt-line strong { font-weight: var(--vc-weight-semibold); }
-.options-table .opt-risk { margin-top: var(--vc-space-1); }
-.options-table thead th { padding-bottom: var(--vc-space-2); }
 .vc-screen__body.is-single { padding-block: var(--vc-space-2) var(--vc-space-3); }
-.options-table .opt-risk { font-size: var(--vc-font-size-xs); }
-.options-table .opt-letter { font-size: inherit; font-family: inherit; }
 .rule-table th[scope="row"] small { display: block; color: var(--vc-text-muted); font-size: var(--vc-font-size-xs); font-weight: var(--vc-weight-regular); }
 .rule-left { margin: var(--vc-space-2) 0 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
