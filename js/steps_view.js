@@ -407,7 +407,7 @@ function optionCells(f, n) {
   const yearly = Number(f.future_avoided_eur_per_year) || 0;
   const now = Number(f.avoided_now_eur) || 0;
   return {
-    fixes: `${int(f.closed)} of ${int(n)}${mass ? "" : ", expected"}`,
+    fixes: `${int(f.closed)} of ${int(n)} records${mass ? "" : ", expected"}`,
     avoids: yearly > 0 && now > 0 ? `${euro(yearly)} a year and ${euro(now)} at once` : yearly > 0 ? `${euro(yearly)} a year` : now > 0 ? `${euro(now)} at once` : "no interest cost",
     prevents: Number(f.prevented_per_year) > 0 ? `about ${int(f.prevented_per_year)} a year, from day ${int(f.prevents_after_days || 0)}` : "nothing new",
     costs: `${euro(f.effort_eur || 0)} one-off, ${plural(f.days || 0, "day", "days")}`
@@ -440,7 +440,7 @@ function proposeStep(run, ctx) {
   }));
   cols.push({
     id: "nothing", title: "Do nothing", desc: plainText(world, o.nothing?.note || "The exceptions stay open."), rec: false, risk: "",
-    cells: { fixes: `0 of ${int(n)}`, avoids: atStake > 0 ? `nothing; ${euro(atStake)} a year goes on` : "nothing", prevents: `grows by about ${int(nf.gains_per_year || 0)} exceptions a year`, costs: `${euro(0)} now` },
+    cells: { fixes: `0 of ${int(n)} records`, avoids: atStake > 0 ? `nothing; ${euro(atStake)} a year goes on` : "nothing", prevents: `grows by about ${int(nf.gains_per_year || 0)} exceptions a year`, costs: `${euro(0)} now` },
     status: nothingStatus
   });
   // The exhibit's one point is the recommended path's head; its cells below carry the column's ink (is-rec).
@@ -474,7 +474,7 @@ function proposeStep(run, ctx) {
         h("span", { class: "opt-call" }, actions(c)))))),
     h("tbody", {},
       row("What it does", (c) => [c.desc, c.risk ? h("small", { class: "opt-risk" }, `Still open: ${c.risk}`) : null]),
-      row("What it changes", (c) => [line("Fixes", `${c.cells.fixes} records`), line("Avoids", c.cells.avoids), c.id === "nothing" ? line("Grows", c.cells.prevents.replace(/^grows /, "")) : c.cells.prevents === "nothing new" ? null : line("Prevents", c.cells.prevents), line("Costs", c.cells.costs)]))));
+      row("What it changes", (c) => [line("Fixes", c.cells.fixes), line("Avoids", c.cells.avoids), c.id === "nothing" ? line("Grows", c.cells.prevents.replace(/^grows /, "")) : c.cells.prevents === "nothing new" ? null : line("Prevents", c.cells.prevents), line("Costs", c.cells.costs)]))));
   let claim;
   if (ok && ok.nothing) claim = ["You accepted the risk: ", atStake > 0 ? `${euro(atStake)} a year` : `${int(n)} records`, atStake > 0 ? " goes on" : " stay open"];
   else if (ok) {
@@ -525,7 +525,7 @@ function prepareStep(run, ctx) {
           h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { action: "reject" }, on: { click: () => handlers.onDraft(d.action_id, "rejected") } }, "Reject", h("span", { class: "vc-visually-hidden" }, ` draft ${k + 1}`)))
         : h("p", { class: "draft-status" }, d.status === "approved" ? "Approved by you. Not sent: this page has no email or ERP (enterprise resource planning) connection." : "Rejected by you"));
   });
-  const draftEx = exhibit("5.1", "What the agent drafted, waiting for a person", drafts.length ? h("div", { class: "drafts" }, drafts) : h("div", { class: "vc-empty" }, waiting(ok ? "Drafting." : "Decide in Propose first.")),
+  const draftEx = exhibit("5.1", firstPending || !drafts.length ? "What the agent drafted, waiting for a person" : "What the agent drafted, decided by you", drafts.length ? h("div", { class: "drafts" }, drafts) : h("div", { class: "vc-empty" }, waiting(ok ? "Drafting." : "Decide in Propose first.")),
     "drafted by the AI from the engine's figures and the case's records; the audit log records who approved what.");
   const body = [panel(AGENT, draftEx)];
   if (run.report) {
