@@ -186,7 +186,7 @@ function tipStep(run, ctx) {
   const atStake = preview?.atStake;
   const n = preview?.n;
   const claim = atStake > 0 ? ["One sentence from a colleague puts ", `${euro(atStake)} a year`, " at stake"]
-    : n ? ["One sentence from a colleague points at ", `${int(n)} wrong records`, ""]
+    : n ? ["One sentence from a colleague leads to ", `${int(n)} wrong records`, ""]
       : ["One sentence from a colleague starts the agent", "", ""];
   const body = [
     // The tip comes first: it is the step's point. The case menu and the panels' relation follow.
@@ -274,7 +274,7 @@ function checkStep(run, ctx) {
   const alert = run.alert;
   const scan = run.scans[run.scans.length - 1];
   const n = alert?.exceptions ?? (scan ? scanFacts(world, scan).n : 0);
-  const claim = alert ? claimOf(plainText(world, alert.title), `${int(alert.exceptions)} exceptions`) : ["The agent tests a cause for the scan's ", `${int(n)} exceptions`, ""];
+  const claim = alert ? claimOf(plainText(world, alert.title), `${int(alert.exceptions)} exceptions`) : ["The agent ", "tests a cause", " before it names one"];
   const story = panel(AGENT,
     chain.length ? h("ol", { class: "chain" }, chain.slice(-6).map(([kind, label, text, ai]) => h("li", { dataset: { kind } },
       h("span", { class: "chain-label" }, label, ai ? aiTag() : null),
@@ -487,7 +487,7 @@ function proposeStep(run, ctx) {
   } else claim = atStake > 0 ? [`${cap(spell(o.options.length))} fixes, or keep paying `, `${euro(atStake)} a year`, ""] : [`${cap(spell(o.options.length))} ways to act on `, `${int(n)} records`, ", or leave them"];
   const absent = ["A", "B", "C", "D"].filter((x) => !o.options.some((p) => p.id === x));
   const absentNote = absent.length ? h("p", { class: "options-absent" }, `The engine knows four fix paths, A to D; ${absent.length === 1 ? `path ${absent[0]} does` : `paths ${absent.join(" and ")} do`} not apply to this case.`) : null;
-  const hint = h("p", { class: "options-hint" }, `On a narrow screen the table scrolls sideways: ${o.options.length} paths and Do nothing sit side by side${rec ? `, path ${rec.id} recommended` : ""}.`);
+  const hint = h("p", { class: "options-hint" }, `On a narrow screen the table scrolls sideways${rec ? ` and opens on path ${rec.id}, the recommended one` : ""}; swipe to see all ${o.options.length} paths and Do nothing.`);
   const body = [exhibit("4.1", h("span", {}, `The fix paths next to doing nothing, as the engine costs them; the agent recommends path ${rec ? rec.id : ""}`, aiTag(), uncheckedTag(o.unchecked)), [absentNote, hint, table],
     "the rule engine costs each path; the agent chose them and recommends one.", { extra: "options-exhibit" })];
   let turn;
@@ -518,7 +518,7 @@ function prepareStep(run, ctx) {
   const firstPending = run.drafts.find((d) => d.status === "pending");
   const drafts = run.drafts.map((d, k) => {
     const body = plainText(world, d.body || "");
-    const preview = body.split(/\n{2,}/).find((p) => p.trim() && !/^Record \|/.test(p)) || "";
+    const preview = body.split(/\n{2,}/).find((p) => p.trim() && !/^Record \|/.test(p) && !/^(Hello|Dear|Hi)\b[^\n]*,$/.test(p.trim())) || "";
     return h("article", { class: "draft", dataset: { id: d.action_id, kind: d.kind, status: d.status } },
       h("div", { class: "draft-meta" }, h("span", { class: "vc-tag vc-tag--sm" }, KIND_LABELS[d.kind] || d.kind), h("span", {}, `To ${plainText(world, d.recipient || "")}`), aiTag(), uncheckedTag(d.unchecked)),
       h("p", { class: "draft-subject" }, `${k + 1}. ${plainText(world, d.subject)}`),

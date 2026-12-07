@@ -193,6 +193,10 @@ export async function initApp() {
     renderKpis();
     markRecordNames(document.getElementById("main"), names || (names = recordNames(world)));
     writeOutShortForms(document.getElementById("main"));
+    // On a narrow screen the comparison opens on the recommended path, not on path A.
+    const recTh = document.querySelector('.options-table th[data-recommended="true"]');
+    const wrap = recTh?.closest(".vc-table-wrap");
+    if (wrap && wrap.scrollWidth > wrap.clientWidth + 4) wrap.scrollLeft = Math.max(0, recTh.offsetLeft - 8);
   }
 
   /** The claim: its words, with its figure under the highlighter (Vici.figure draws it when it changes). */

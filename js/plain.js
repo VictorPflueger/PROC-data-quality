@@ -50,7 +50,7 @@ export function supplierName(world, id) {
   const twin = (world.suppliers || []).some((x) => x !== s && x.name === s.name);
   return twin && Number.isFinite(s.created_day) ? `${s.name} (account opened ${MONTH_YEAR.format(dateOfDay(s.created_day))})` : s.name;
 }
-const money = (v, cur) => new Intl.NumberFormat("en-GB", { style: "currency", currency: cur || "EUR", maximumFractionDigits: 0 }).format(Number(v) || 0);
+const money = (v) => new Intl.NumberFormat("en-GB", { style: "currency", currency: "EUR", maximumFractionDigits: 0 }).format(Number(v) || 0);
 const MONTH_YEAR = new Intl.DateTimeFormat("en-GB", { month: "long", year: "numeric", timeZone: "UTC" });
 
 /** "the Lumen Labware contract" for contract 4600000101; with its group when the supplier has more than one. */
@@ -113,16 +113,23 @@ export function plainText(world, text) {
   out = out.replace(/\b(?:rule )?(DQ-\d{2})\b/g, (m, id) => (LABELS[id] ? `${m.startsWith("rule ") ? "the rule " : ""}‘${LABELS[id]}’` : m));
   // "(supplier 80001)" after the supplier's own name is noise: drop it.
   out = out.replace(/\s*\(supplier (\d{5})\)/g, (m, id) => (ix.suppliers.has(id) ? "" : m));
+  // Codes of the material taxonomy ("MRO-LUBE") and material keys ("material master M10009") by name.
+  out = out.replace(/\b([A-Z]{2,5}-[A-Z]{2,8})\b/g, (m, code) => ix.taxonomy.get(code)?.name || m);
+  out = out.replace(/\b(?:(material master|material) )?(M\d{5})\b/g, (m, word, id) => { const mat = ix.materials.get(id); return mat ? (word ? `the material master (${mat.description})` : mat.description) : m; });
+  // A supplier number on its own (a table cell) is the supplier's name.
+  out = out.replace(/(^|[|(]\s*|\s)(\d{5})(?=\s*(?:[|),]|$))/gm, (m, lead, id) => { const name = supplierName(world, id); return name ? `${lead}${name}` : m; });
+  // A greeting's next paragraph starts with a capital, as British letters do.
+  out = out.replace(/^((?:Hello|Dear|Hi) [^\n]*,\n\n)([a-z])/gm, (m, g, c) => g + c.toUpperCase());
   // Record keys of the exception log: "80012@3000" (a supplier in a company code), "30041+80013" (a pair).
   out = out.replace(/\b(\d{5})@(\d{4})\b/g, (m, id, cc) => { const name = supplierName(world, id); const city = placeName(world, "company_code", cc); return name ? (city ? `${name} in ${city}` : name) : m; });
   out = out.replace(/\b(\d{5})\+(\d{5})\b/g, (m, a, b) => { const x = supplierName(world, a); const y = supplierName(world, b); return x && y ? `${x} and ${y}` : m; });
-  out = out.replace(/\bsupplier (\d{5})\b/g, (m, id) => {
+  out = out.replace(/\b[Ss]upplier (\d{5})\b/g, (m, id) => {
     const name = supplierName(world, id);
     return name ? name : m;
   });
   // An order line reads as what was ordered ("pH buffer solution 4, 500 ml"); its number stays in the data
   // and the audit log.
-  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); if (!l?.short_text) return m; const twin = [...ix.lines.values()].some((x) => x !== l && x.short_text === l.short_text && x.day === l.day); return `${l.short_text}${Number.isFinite(l.day) ? `, ordered ${dayLabel(l.day)}` : ""}${twin ? `, ${money(l.value, l.currency)}` : ""}`; });
+  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => { const l = ix.lines.get(id); if (!l?.short_text) return m; const twin = [...ix.lines.values()].some((x) => x !== l && x.short_text === l.short_text && x.day === l.day); return `${l.short_text}${Number.isFinite(l.day) ? `, ordered ${dayLabel(l.day)}` : ""}${twin ? `, ${money(l.value * (Number(world.meta?.fx_to_eur?.[l.currency]) || 1))}` : ""}`; });
   // A purchase order by its number reads as "an order".
   out = out.replace(/\b(?:purchase )?order (\d{10})\b/g, (m, id) => ([...ix.lines.values()].some((l) => l.po === id) ? "the order" : m));
   // A contract is the supplier's contract ("the Lumen Labware contract"); its number stays in the data.
