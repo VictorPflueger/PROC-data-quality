@@ -286,7 +286,7 @@ export function createLiveAgent(hooks = {}) {
       } else if (e.status === 404) {
         text = `The model ${r.modelDef.label} is not available to this API key. Choose another model.`;
       } else if (e.status === 0 && e.type === "network_error") {
-        text = `Could not reach api.anthropic.com from this browser (${e.message}). Check the network or run Diagnostics; Simulation mode works offline.`;
+        text = "Could not reach api.anthropic.com from this browser. A firewall or network setting may block it. Try another network; the simulation works offline.";
       } else if (e.retryable) {
         text = `The API is busy right now (${describeTransient(e)}), even after two retries. Try again in a minute, or run the Simulation.`;
       } else {

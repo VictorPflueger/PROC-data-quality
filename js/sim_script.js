@@ -65,6 +65,7 @@ export async function runScript(script, { world, toolbox, hooks = {} }) {
       vars["approved.title"] = r.title;
       vars["decision.note"] = r.note || "none given";
       if (path !== "nothing") for (const [k, v] of Object.entries(vars)) if (k.startsWith(`path.${path}.`)) vars[`approved.${k.slice(path.length + 6)}`] = v;
+      vars["approved.title"] = r.title; // the title the person saw on the screen, not the engine's path name
       // A recorded script keeps what the live run said, drafted and reported for the path it took
       // (d.paths[path]); every other path uses the script's general texts.
       const own = d.paths?.[path] || {};

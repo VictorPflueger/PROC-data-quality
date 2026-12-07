@@ -482,7 +482,8 @@ function proposeStep(run, ctx) {
     const left = Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0));
     claim = atStake > 0 ? [`Path ${ok.decision.option_id} leaves `, `${euro(left)} a year`, " at stake"] : [`Path ${ok.decision.option_id} fixes `, `${int(f.closed || 0)} of ${int(n)} records`, ""];
   } else claim = atStake > 0 ? [`${cap(spell(o.options.length))} fixes, or keep paying `, `${euro(atStake)} a year`, ""] : [`${cap(spell(o.options.length))} ways to fix `, `${int(n)} records`, ", or leave them"];
-  const body = [exhibit("4.1", h("span", {}, `The fix paths next to doing nothing, as the engine costs them; the agent recommends path ${rec ? rec.id : ""}`, aiTag(), uncheckedTag(o.unchecked)), table,
+  const hint = h("p", { class: "options-hint" }, `On a narrow screen the table scrolls sideways: ${o.options.length} paths and Do nothing sit side by side${rec ? `, path ${rec.id} recommended` : ""}.`);
+  const body = [exhibit("4.1", h("span", {}, `The fix paths next to doing nothing, as the engine costs them; the agent recommends path ${rec ? rec.id : ""}`, aiTag(), uncheckedTag(o.unchecked)), [hint, table],
     "the rule engine costs each path; the agent chose them and recommends one.", { extra: "options-exhibit" })];
   let turn;
   if (open) {

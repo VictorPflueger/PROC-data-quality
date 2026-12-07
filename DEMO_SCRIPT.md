@@ -5,7 +5,7 @@ The default case, *Paying too early*, in Simulation. Every figure below is the e
 ## Before you start
 
 - Open the live site in a fresh tab, full screen, at 1920 × 1080 or 1280 × 720. *How it works* opens by itself; `?guide=present` opens it straight on the talk track.
-- Leave the guide with **Start**: the four figures top right already show what is at stake. Nothing moves by itself. The button in *Your turn* moves on; so do the clicker and the right arrow.
+- Leave the guide with **Start**: the four figures top right already show what is at stake. Nothing moves on by itself. The button in *Your turn* moves on; so do the clicker and the right arrow.
 - For a live run, have an Anthropic API key with a low spend limit ready. Rehearse in Simulation first: it needs no key and works offline.
 
 ## The five minutes

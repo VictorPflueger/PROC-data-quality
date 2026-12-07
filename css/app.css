@@ -87,7 +87,10 @@
 .draft-meta { display: flex; flex-wrap: wrap; align-items: center; gap: var(--vc-space-2) var(--vc-space-3); color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 .draft-subject { font-weight: var(--vc-weight-semibold); font-size: var(--vc-font-size-lg); line-height: 1.3; }
 .draft details summary { cursor: pointer; color: var(--vc-text-link); }
-.draft .md { max-height: 18rem; overflow: auto; margin-top: var(--vc-space-2); padding: var(--vc-space-3); background: var(--vc-bg-subtle); font-size: var(--vc-font-size-sm); }
+/* The full draft opens in the page's own scroll, and its table wraps to the panel's width. */
+.draft .md { margin-top: var(--vc-space-2); padding: var(--vc-space-3); background: var(--vc-bg-subtle); font-size: var(--vc-font-size-sm); min-width: 0; }
+.draft .md table { width: 100%; }
+.draft .md th, .draft .md td { white-space: normal; overflow-wrap: anywhere; }
 .draft-actions { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
 .draft[data-status="approved"] { border-color: var(--vc-text); background: var(--vc-surface-selected); }
 .draft[data-status="rejected"] { color: var(--vc-text-subtle); }
@@ -147,3 +150,7 @@
   .options-table { table-layout: auto; min-width: 46rem; }
   .options-table .nothing-reason { display: flex; flex-wrap: wrap; gap: var(--vc-space-2); }
 }
+
+/* Propose on a phone: the comparison scrolls sideways, and this line says so. */
+.options-hint { margin: 0 0 var(--vc-space-2); color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
+@media (min-width: 48rem) { .options-hint { display: none; } }

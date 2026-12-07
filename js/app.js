@@ -468,10 +468,9 @@ export async function initApp() {
   if (!params.has("case")) syncUrl();
   render();
   // A link to a step opens it; otherwise the first screen waits for Start. The clock of Detection to
-  // decision ticks while the run waits for the decision; it moves no step.
+  // decision does not tick on screen: it shows the time measured at each click and stops at the decision.
   if (linked) begin("simulation", params0);
   armAttention();
-  setInterval(() => { if (state.scanWall !== null && state.decisionWall === null && state.run.status === "running") renderKpis(); }, 1000);
 
   return { state, start, go, reset };
 }

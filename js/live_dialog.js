@@ -50,7 +50,7 @@ export function openLiveDialog({ modelId }) {
         dlg.close("live");
         return;
       }
-      if (r.status === 0) say(`Could not reach api.anthropic.com (${r.error?.message || "network"}). Check the network, or use the simulation.`, "error");
+      if (r.status === 0) say("Could not reach api.anthropic.com from this browser. A firewall or network setting may block it. Try another network, or use the simulation.", "error");
       else if (r.status === 401) { forgetKey(); showCurrent(); say("Anthropic rejected this key (401). Check that it is active and copied completely.", "error"); }
       else say(`Anthropic answered ${r.status}: ${r.error?.message || r.error?.type || "error"}.`, "error");
     }

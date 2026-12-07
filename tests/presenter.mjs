@@ -392,9 +392,9 @@ await runCase("kpis", async (c) => {
   const fixedBefore = await kpi(page, "fixed");
   ok(c, "Records fixed starts at 0 of the case", fixedBefore.value === "0" && fixedBefore.unit === `of ${n}` && !fixedBefore.was, JSON.stringify(fixedBefore));
   const clock1 = await kpi(page, "time");
-  await page.waitForTimeout(2300); // the clock redraws once a second
+  await page.waitForTimeout(2300); // nothing moves by itself: the clock does not tick on screen
   const clock2 = await kpi(page, "time");
-  ok(c, "the detection to decision clock runs while the decision waits", clock1.value !== clock2.value && /^\d+:\d\d$/.test(clock2.value), `${clock1.value} → ${clock2.value}`);
+  ok(c, "the detection to decision clock stands still while the decision waits", clock1.value === clock2.value && /^\d+:\d\d$/.test(clock2.value), `${clock1.value} → ${clock2.value}`);
   ok(c, "it names how long the oldest exception has waited", clock2.note === `oldest waited ${int(exp.age.oldestDays)} days`, clock2.note);
   ok(c, "no key figure carries the highlighter before a decision", !(await page.locator("[data-vc-kpi] mark, [data-vc-kpi] .vc-mark").count()));
   await page.click("#btn-decide");
@@ -410,7 +410,8 @@ await runCase("kpis", async (c) => {
   const t1 = await kpi(page, "time");
   await page.waitForTimeout(1300);
   const t2 = await kpi(page, "time");
-  ok(c, "the clock stops at the decision", t1.value === t2.value && t2.state === "gain", `${t1.value} → ${t2.value}`);
+  const secs = (v) => v.split(":").reduce((a, b) => a * 60 + Number(b), 0);
+  ok(c, "the clock stops at the decision and shows the time it measured, the wait included", t1.value === t2.value && t2.state === "gain" && secs(t2.value) >= 2, `${t1.value} → ${t2.value}`);
   await goStep(page, 5);
   await approveDrafts(page);
   await page.waitForTimeout(300);
