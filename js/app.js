@@ -1,15 +1,14 @@
-// The presenter: the step bar, the stage and the four key figures, driven by the run events of
-// whichever producer runs (the simulation player or the live agent). The key figures answer first: the
-// case's script runs once in the background through the same tools, so the first screen shows what is at
-// stake before anything runs. A simulation goes as far as it can at once and waits where a person decides;
-// Play then walks the steps by itself, each for as long as its words take to read, and stops wherever the
-// person acts (Start, the review, the decision, the drafts). Space plays or pauses; a step chosen by click,
-// arrow key, clicker (PageDown and PageUp) or ?step= pauses Play. A live run fills the steps as it goes and
-// the page follows it, unless the presenter has gone back to an earlier step.
+// The presenter: the stepper in the band, the claim, the exhibits, the decision bar and the four key
+// figures, driven by the run events of whichever producer runs (the simulation player or the live agent).
+// The key figures answer first: the case's script runs once in the background through the same tools, so
+// the first screen shows what is at stake before anything runs. A simulation goes as far as it can at once
+// and waits where a person decides. Nothing moves on by itself: every step opens by a click on the bar's
+// action or a step in the band, an arrow key or a clicker (PageDown and PageUp), or ?step=. A live run fills
+// the steps as it goes and the page follows the agent, unless the presenter has gone back to an earlier step.
 
 import { bus, newRunId } from "./events.js";
 import { emptyRun, applyEvent, STEPS, approved } from "./run_model.js";
-import { renderStep } from "./steps_view.js";
+import { viewStep } from "./steps_view.js";
 import { createKpis, previewOf } from "./kpis.js";
 import { createSimulationPlayer } from "./simulation.js";
 import { createLiveAgent } from "./agent.js";
@@ -23,7 +22,7 @@ import { downloadText, h } from "./dom.js";
 import { euro, euroCents, int } from "./format.js";
 import { leadFacts } from "./facts.js";
 import { plainText } from "./plain.js";
-import { MODELS, DEFAULT_MODEL, UI } from "./config.js";
+import { MODELS, DEFAULT_MODEL, UI, APP } from "./config.js";
 import { PARAMS } from "./params.js";
 import { appToday } from "./clock.js";
 import { openLiveDialog } from "./live_dialog.js";
@@ -41,16 +40,15 @@ export async function initApp() {
 
   const stage = document.getElementById("stage");
   const stepsEl = document.getElementById("steps");
-  const back = document.getElementById("btn-back");
-  const next = document.getElementById("btn-next");
+  const claimEl = document.getElementById("claim");
+  const claimSub = document.getElementById("claim-sub");
+  const turnAsk = document.getElementById("turn-ask");
+  const turnActions = document.getElementById("turn-actions");
   const stop = document.getElementById("btn-stop");
-  const playBtn = document.getElementById("btn-play");
   const modeTag = document.getElementById("mode-tag");
-  const modeText = document.getElementById("mode-text");
   const liveNotice = document.getElementById("live-notice");
   const announce = document.getElementById("announce");
-  const guide = document.getElementById("guide");
-  const kpis = createKpis(document.querySelector(".kpis"));
+  const kpis = createKpis(document.querySelector(".vc-figures"));
   const player = createSimulationPlayer();
   const agent = createLiveAgent({ onKeyRejected: () => forgetKey() });
 
@@ -69,23 +67,17 @@ export async function initApp() {
     attention: false,
     ui: { reason: "", review: null, open: new Set() }
   };
-  /** Play: on, the frame it asked for, the time spent reading the step, the step it timed, the last frame. */
-  const P = { on: false, raf: 0, at: 0, step: -1, last: 0 };
   const params0 = Number(params.get("step"));
   const linked = Number.isInteger(params0) && params0 >= 1 && params0 <= 5;
 
   // The guide opens by itself in a new tab (vici.js) and closes on the first screen, which waits for the
-  // person: Start the agent, or Play, starts the run and plays it. The guide's Start, on a guide opened
-  // during a run, plays on from where the page is.
-  guide?.addEventListener("vc:guideclose", (e) => {
-    if (e.detail?.returnValue === "done" && state.run.status !== "idle" && state.run.mode !== "live") play();
-  });
+  // person: Start the agent starts the run.
 
-  // ---- the step bar ---------------------------------------------------------------------------------
+  // ---- the stepper in the band ----------------------------------------------------------------------
   const stepButtons = STEPS.map((s) => {
     const hint = h("span", { class: "vc-step__hint" });
     const b = h("button", { type: "button", class: "vc-step__button", dataset: { step: String(s.n) }, on: { click: () => go(s.n) } },
-      h("span", { class: "vc-step__marker", "aria-hidden": "true" }, String(s.n)),
+      h("span", { class: "vc-step__marker" }, String(s.n)),
       h("span", { class: "vc-step__label" }, s.name, hint));
     const li = h("li", { class: "vc-step", dataset: { step: s.id } }, b);
     stepsEl.append(li);
@@ -112,24 +104,15 @@ export async function initApp() {
       li.dataset.turn = turn ? "yours" : "";
       hint.textContent = turn || (n > 0 && n <= max && run.status !== "idle" ? stepHint(n) : "");
     });
-    back.disabled = state.step === 0;
-    const canNext = state.step < max;
-    next.replaceChildren("Next", h("span", { class: "vc-icon vc-icon--chevron-right", "aria-hidden": "true" }));
-    // The step's own button (Start, or Next with where it leads) is the one primary action on the
-    // stage; the bar's Next does the same for a presenter, so it stays secondary.
-    next.classList.add("vc-button--secondary");
-    next.disabled = !(canNext || (state.step === 0 && run.status === "idle"));
-    next.title = !canNext && state.step === 4 && run.waiting === "decision" ? "Decide first" : "";
     const live = run.mode === "live";
     stop.hidden = !(live && run.status === "running");
     liveNotice.hidden = !live;
-    playBtn.hidden = live;
     modeTag.dataset.mode = live ? "live" : "simulation";
-    modeText.textContent = live ? "LIVE" : "SIMULATION";
+    modeTag.classList.toggle("vc-tag--solid", live);
+    modeTag.textContent = live ? "LIVE" : "SIMULATION";
     document.getElementById("tip-mode").textContent = live
       ? `Claude${run.model ? ` ${run.model}` : ""} runs on your key; the engine computes every figure and nothing is sent.`
       : "A scripted run of the agent through the real rules and engine: no model is called. Run it live, on the first screen, calls Claude with your own key.";
-    drawPlay();
   }
 
   function stepHint(n) {
@@ -152,7 +135,7 @@ export async function initApp() {
   const ctx = {
     world, scenarios, ui: state.ui,
     get scenario() { return byId(state.scenarioId) || scenarios[0]; },
-    get play() { return { on: P.on && state.run.mode !== "live", attention: state.attention }; },
+    get preview() { return state.previews.get(state.scenarioId) || null; },
     handlers: {
       onStart: (mode) => start(mode),
       onGo: (n) => go(n),
@@ -163,35 +146,56 @@ export async function initApp() {
       onReview: (reviewId, decisions) => bus.emit("confirmation_decision", { review_id: reviewId, decisions, by: "user" }),
       onRerender: () => render(),
       onDownloadAudit: () => downloadText(auditFileName(), buildAuditExport()),
+      onPrintReport: () => { const r = document.getElementById("dq-report"); if (r && window.Vici?.report) window.Vici.report.print(r); },
+      onDownloadReport: () => {
+        const r = document.getElementById("dq-report");
+        if (r && window.Vici?.report) downloadText(auditFileName().replace(/\.json$/, ".html").replace(/audit/, "report"), window.Vici.report.html(r, { title: `${APP.name}: report` }), "text/html");
+      },
       onRestart: () => (state.run.mode === "live" ? reset(0) : start("simulation"))
     }
   };
 
   let lastStep = -1;
+  let lastClaim = "";
   function render() {
     renderStepBar();
     // Keep focus, open drafts and scroll positions across a re-render of the same step.
     const active = document.activeElement;
-    const focusKey = active && stage.contains(active) ? keyOf(active) : null;
+    const main = document.getElementById("main");
+    const focusKey = active && main.contains(active) ? keyOf(active) : null;
     const sameStep = lastStep === state.step;
-    const scrolls = sameStep ? [...stage.querySelectorAll(".panel, .drafts")].map((el) => el.scrollTop) : [];
+    const scrolls = sameStep ? [stage, ...stage.querySelectorAll(".panel, .drafts")].map((el) => el.scrollTop) : [];
     const open = new Set([...stage.querySelectorAll("details[open]")].map((d) => d.closest("[data-id]")?.dataset.id).filter(Boolean));
-    renderStep(stage, state.step, state.run, ctx);
+    const view = viewStep(state.step, state.run, ctx);
+    drawClaim(view.claim);
+    if (claimSub.textContent !== view.sub) claimSub.textContent = view.sub;
+    stage.replaceChildren(...view.body.filter(Boolean));
+    stage.dataset.step = String(state.step);
+    stage.classList.toggle("is-single", !!view.single);
+    turnAsk.textContent = view.turn.ask;
+    turnActions.replaceChildren(...view.turn.actions.filter(Boolean));
     for (const d of stage.querySelectorAll("details")) {
       const id = d.closest("[data-id]")?.dataset.id;
       if (id && (open.has(id) || state.ui.open.has(id))) d.open = true;
       d.addEventListener("toggle", () => { if (!id) return; if (d.open) state.ui.open.add(id); else state.ui.open.delete(id); });
     }
-    if (sameStep) [...stage.querySelectorAll(".panel, .drafts")].forEach((el, i) => { if (scrolls[i]) el.scrollTop = scrolls[i]; });
+    if (sameStep) [stage, ...stage.querySelectorAll(".panel, .drafts")].forEach((el, i) => { if (scrolls[i]) el.scrollTop = scrolls[i]; });
     if (focusKey) {
       const target = findByKey(focusKey);
       if (target && !target.disabled) target.focus({ preventScroll: true });
-      else if (target || !stage.contains(document.activeElement)) stage.focus({ preventScroll: true });
+      else if (target || !main.contains(document.activeElement)) main.focus({ preventScroll: true });
     }
     lastStep = state.step;
     renderKpis();
-    fill(P.on && !waits() ? P.at / readMs() : 0);
-    drawFoot();
+  }
+
+  /** The claim: its words, with its figure under the highlighter (Vici.figure draws it when it changes). */
+  function drawClaim([before, figure, after]) {
+    const key = `${before}|${figure}|${after}`;
+    if (key === lastClaim) return;
+    lastClaim = key;
+    const mark = figure ? h("mark", {}, figure) : null;
+    claimEl.replaceChildren(before, ...(mark ? [mark] : []), after);
   }
 
   const keyOf = (el) => el.id ? `#${el.id}` : el.dataset.action ? `${el.closest("[data-path],[data-id],[data-line]")?.dataset.path || el.closest("[data-id]")?.dataset.id || el.closest("[data-line]")?.dataset.line || ""}|${el.dataset.action}` : null;
@@ -208,160 +212,49 @@ export async function initApp() {
     kpis.render(state.run, { world, preview: state.previews.get(state.scenarioId) || null, estimate: state.estimate, scanWall: state.scanWall, decisionWall: state.decisionWall, now: performance.now() });
   }
 
-  // ---- Play: the steps go by themselves and stop where the person acts --------------------------------
-  /** The step waits for the person: Start on the tip, the review, the decision, the drafts. */
-  function waits() {
-    const run = state.run;
-    const n = state.step;
-    if (n === 0 && run.status === "idle") return true;
-    if (n === 2 && run.waiting === "review") return true;
-    if (n === 4 && run.waiting === "decision") return true;
-    if (n === 5 && run.waiting === "approvals") return true;
-    return false;
-  }
-  /** The story is over: the furthest step, the run ended, nothing left for the person to do. */
-  const finished = () => state.run.status !== "idle" && state.run.status !== "running" && state.step >= maxStep() && !waits();
-  /** A dialog covers the page: Play holds its time until it closes. */
-  const covered = () => !!document.querySelector("dialog[open]");
-  /** How long Play stays on a step: the time to read its title and lead, between 7 and 14 seconds. */
-  function readMs() {
-    const title = document.getElementById("step-title")?.textContent || "";
-    const lead = [...stage.querySelectorAll("[data-read]")].map((e) => e.textContent).join(" ");
-    const words = `${title} ${lead}`.split(/\s+/).filter((w) => /[\p{L}\p{N}]/u.test(w)).length;
-    return Math.min(14000, Math.max(7000, 3000 + 230 * words));
-  }
-
-  function play() {
-    if (state.run.mode === "live") return;
-    // On the first screen Play starts the agent, as Start does. Replay: the case again from Spot, with its
-    // decision open again.
-    if (state.run.status === "idle" || finished()) begin("simulation", 1);
-    P.on = true;
-    P.last = 0;
-    calm();
-    drawPlay();
-    render();
-    if (!P.raf) P.raf = requestAnimationFrame(playFrame);
-  }
-
-  function pause() {
-    if (!P.on) return;
-    P.on = false;
-    cancelAnimationFrame(P.raf);
-    P.raf = 0;
-    drawPlay();
-    render();
-    armAttention();
-  }
-
-  function playFrame(now) {
-    P.raf = 0;
-    if (!P.on) return;
-    // Time away from the tab, or a slow frame, does not count.
-    const dt = P.last ? Math.min(now - P.last, 100) : 0;
-    P.last = now;
-    if (P.step !== state.step) Object.assign(P, { step: state.step, at: 0 });
-    const total = readMs();
-    if (waits()) {
-      // The person's turn: Play waits; once they have acted, the step's new words get their reading time.
-      P.at = 0;
-    } else if (finished()) {
-      fill(0);
-      pause();
-      return;
-    } else if (state.step < maxStep() && !covered()) {
-      P.at += dt;
-      if (P.at >= total) {
-        go(state.step + 1, { focus: false, keep: true });
-        P.raf = requestAnimationFrame(playFrame);
-        return;
-      }
-    }
-    fill(waits() ? 0 : P.at / total);
-    drawFoot(total);
-    P.raf = requestAnimationFrame(playFrame);
-  }
-
-  /** How far the step is read: the rail to the next step and the bar along the step's action fill with it. */
-  function fill(p) {
-    const v = Math.max(0, Math.min(1, p)).toFixed(4);
-    stepButtons.forEach(({ li }, n) => li.style.setProperty("--vc-step-fill", n === state.step ? v : "0"));
-    document.getElementById("btn-cta")?.style.setProperty("--fill", v);
-  }
-
-  /** Play, Pause or Replay on the one button before the steps. */
-  function drawPlay() {
-    const st = P.on ? "pause" : finished() ? "replay" : "play";
-    if (playBtn.dataset.state === st) return;
-    playBtn.dataset.state = st;
-    playBtn.querySelector(".vc-icon").className = `vc-icon vc-icon--${st === "pause" ? "pause" : st === "replay" ? "refresh" : "play"}`;
-    document.getElementById("play-text").textContent = st === "pause" ? "Pause" : st === "replay" ? "Replay" : "Play";
-  }
-
-  /** Beside the step's action, in words: when Play moves on, or that the move is the person's. */
-  function drawFoot(total = readMs()) {
-    const note = document.getElementById("foot-note");
-    if (!note) return;
-    const playing = P.on && state.run.mode !== "live";
-    const words = playing ? (state.step < maxStep() && !waits() ? `Plays on in ${Math.max(1, Math.ceil((total - P.at) / 1000))} s` : "") : "Your move";
-    if (note.textContent !== words) note.textContent = words;
-    note.dataset.tone = playing ? "" : "move";
-  }
-
-  // Paused, the step's action draws the eye (Vici's vc-attention) after six seconds without a click, a
-  // key or a scroll; any of them calms it again. Where the page waits for the person, the action carries
-  // vc-attention from the start (js/steps_view.js).
+  // ---- attention: where the page waits for the person -------------------------------------------------
+  // The page never moves on by itself. Where it waits for a click, the bar's primary action draws the eye
+  // (Vici's vc-attention) after six seconds without a click, a key or a scroll; any of them calms it again.
   const QUIET_MS = 6000;
   let quiet = 0;
+  const covered = () => !!document.querySelector("dialog[open]");
+  const primary = () => turnActions.querySelector(".vc-button:not(.vc-button--secondary):not(.vc-button--ghost)");
   function calm() {
     state.attention = false;
-    document.getElementById("btn-cta")?.classList.remove("vc-attention");
+    primary()?.classList.remove("vc-attention");
   }
   function armAttention() {
     clearTimeout(quiet);
     calm();
     quiet = setTimeout(() => {
-      const cta = document.getElementById("btn-cta");
-      if (P.on || !cta || cta.disabled || covered()) return;
+      const cta = primary();
+      if (!cta || cta.disabled || covered()) return;
       state.attention = true;
       cta.classList.add("vc-attention");
     }, QUIET_MS);
   }
-  for (const type of ["pointerdown", "keydown", "wheel"]) document.addEventListener(type, () => { if (!P.on) armAttention(); }, { capture: true, passive: true });
-  playBtn.addEventListener("click", () => (P.on ? pause() : play()));
+  for (const type of ["pointerdown", "keydown", "wheel"]) document.addEventListener(type, () => armAttention(), { capture: true, passive: true });
 
   // ---- navigation -------------------------------------------------------------------------------------
-  /** Shows step n. A step chosen by the presenter pauses Play; keep: Next and Play itself go on playing. */
-  function go(n, { focus = true, keep = false } = {}) {
-    if (!keep) pause();
+  /** Shows step n: always a person's click, key or link. */
+  function go(n, { focus = true } = {}) {
     if (state.run.status === "idle" && n > 0) { begin("simulation", n); return; }
     const target = Math.max(0, Math.min(maxStep(), n));
     state.step = target;
     state.following = target >= state.run.reached;
-    if (P.step !== state.step) Object.assign(P, { step: state.step, at: 0 });
     syncUrl();
     render();
-    const shown = STEPS[state.step];
-    announce.textContent = `Step ${state.step} of 5: ${document.getElementById("step-title")?.textContent || shown.name}.`;
-    if (!P.on) armAttention();
-    if (focus) document.getElementById("step-title")?.setAttribute("tabindex", "-1");
-    if (focus) (document.getElementById("step-title") || stage).focus({ preventScroll: true });
+    announce.textContent = `Step ${state.step} of 5, ${STEPS[state.step].name}: ${claimEl.textContent}.`;
+    armAttention();
+    if (focus) claimEl.setAttribute("tabindex", "-1");
+    if (focus) claimEl.focus({ preventScroll: true });
   }
-  back.addEventListener("click", () => go(state.step - 1));
-  next.addEventListener("click", () => go(state.step + 1, { keep: true }));
   stop.addEventListener("click", () => agent.abort("Stopped by the presenter."));
   document.addEventListener("keydown", (e) => {
     if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
     if (document.querySelector("dialog[open]")) return;
     const t = e.target;
     if (t && (t.closest("input, textarea, select, [contenteditable]"))) return;
-    // Space plays or pauses, unless it presses the button that has the focus.
-    if (e.key === " ") {
-      if (t?.closest?.("button, a, summary, [role=button]")) return;
-      e.preventDefault();
-      if (!e.repeat) (P.on ? pause() : play());
-      return;
-    }
     // A presentation clicker sends the arrow keys or PageDown and PageUp.
     if (e.key === "ArrowRight" || e.key === "PageDown") { e.preventDefault(); go(state.step + 1); }
     if (e.key === "ArrowLeft" || e.key === "PageUp") { e.preventDefault(); go(state.step - 1); }
@@ -409,7 +302,6 @@ export async function initApp() {
   /** Start the agent plays the case from Spot; Run it live asks for the key first and follows the agent. */
   async function start(mode, toStep = 1) {
     if (mode === "live") {
-      pause();
       const ok = await openLiveDialog({ modelId: state.modelId });
       if (!ok) return;
       state.modelId = ok.modelId;
@@ -417,7 +309,6 @@ export async function initApp() {
       return;
     }
     begin(mode, toStep);
-    play();
   }
 
   function begin(mode, toStep = 1) {
@@ -449,12 +340,11 @@ export async function initApp() {
       agent.run({ entry: "scenario", tip: sc.tip, modelId: model.id, params: PARAMS });
     }
     state.step = Math.min(state.step, maxStep());
-    Object.assign(P, { step: state.step, at: 0 });
     syncUrl();
     render();
-    announce.textContent = `${sc.title}, step ${state.step} of 5: ${document.getElementById("step-title")?.textContent || STEPS[state.step].name}.`;
-    document.getElementById("step-title")?.setAttribute("tabindex", "-1");
-    (document.getElementById("step-title") || stage).focus({ preventScroll: true });
+    announce.textContent = `${sc.title}, step ${state.step} of 5, ${STEPS[state.step].name}: ${claimEl.textContent}.`;
+    claimEl.setAttribute("tabindex", "-1");
+    claimEl.focus({ preventScroll: true });
   }
 
   function decide(optionId, decision, note) {
@@ -573,12 +463,13 @@ export async function initApp() {
   fillGuide(leadPre);
   if (!params.has("case")) syncUrl();
   render();
-  // A link to a step opens it, paused; otherwise the first screen waits for Start.
+  // A link to a step opens it; otherwise the first screen waits for Start. The clock of Detection to
+  // decision ticks while the run waits for the decision; it moves no step.
   if (linked) begin("simulation", params0);
   armAttention();
   setInterval(() => { if (state.scanWall !== null && state.decisionWall === null && state.run.status === "running") renderKpis(); }, 1000);
 
-  return { state, start, go, reset, play, pause, get playing() { return P.on; } };
+  return { state, start, go, reset };
 }
 
 /** A banner at the top of the stage (info, warn or error), dismissible, timed for info and warnings. */

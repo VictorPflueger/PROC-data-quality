@@ -1,0 +1,81 @@
+// The run's report as a Vici 2.0 report (vc-report): a cover with the case, the mode and the date, a page with
+// the agent's summary, a page with every decision and who made it, and the byline at the end. It prints alone
+// as a deck on A4 landscape through Vici.report.print and leaves as an HTML file of its own through
+// Vici.report.html (js/app.js). The summary is the AI's words and carries its mark; every figure in it passed
+// the figure audit, and the decisions come from the run's events, never from the agent.
+
+import { h } from "./dom.js";
+import { renderMarkdown } from "./md.js";
+import { plainText } from "./plain.js";
+import { approved } from "./run_model.js";
+import { KIND_LABELS } from "./drafts.js";
+import { APP } from "./config.js";
+
+const SITE = "https://victorpflueger.github.io/PROC-data-quality/";
+const icon = (name) => h("span", { class: `vc-icon vc-icon--${name}`, "aria-hidden": "true" });
+
+/** The summary's headings sit one level under the page's own (h4), whatever level the agent wrote. */
+function summary(markdown) {
+  const md = renderMarkdown(markdown);
+  for (const el of [...md.querySelectorAll("h1, h2, h3, h4, h5, h6")]) {
+    const next = document.createElement("h4");
+    next.append(...el.childNodes);
+    el.replaceWith(next);
+  }
+  for (const d of md.querySelectorAll("details")) d.open = true;
+  return md;
+}
+
+function byline() {
+  return h("p", { class: "vc-byline" },
+    h("span", { class: "vc-byline__label" }, "Built by"),
+    h("a", { class: "vc-byline__person", href: "https://www.linkedin.com/in/victorpflueger", rel: "author" },
+      h("span", { class: "vc-avatar vc-avatar--xs" }, h("img", { src: "vici/assets/brand/portrait-96.jpg", alt: "Victor Pflüger", width: "96", height: "96" })),
+      h("span", { class: "vc-byline__name" }, "Victor Pflüger"),
+      h("img", { class: "vc-platform-mark", src: "vici/assets/marks/linkedin.png", alt: "LinkedIn", width: "840", height: "779" })),
+    h("a", { class: "vc-byline__icon", href: "https://victorpflueger.github.io/VIP/index.html", rel: "author", "aria-label": "Victor Pflüger's website" }, icon("globe")));
+}
+
+/** The report of a finished run, as an article for the stage and for Vici.report. */
+export function buildReport(run, world, caseTitle = "The case") {
+  const ok = approved(run);
+  const live = run.mode === "live";
+  const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
+  const decision = ok ? (ok.nothing ? "The risk was accepted, with the reason recorded in a memo" : `Path ${ok.decision.option_id} approved: ${plainText(world, ok.option?.title || "")}`) : "Every path was rejected";
+  const rows = [];
+  if (run.review?.decision) {
+    const d = run.review.decision.decisions || [];
+    rows.push(["Review of the AI's suggestions", `${d.filter((x) => x.decision === "approved").length} of ${d.length} approved`, "You"]);
+  }
+  rows.push(["The decision", decision, "You"]);
+  for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
+  const id = "dq-report";
+  return h("article", {
+    class: "vc-report", id, lang: "en-GB", dataset: { theme: "light", vcFooterStart: `Created with ${APP.name}\n${SITE}`, vcFooterEnd: "Built by Victor Pflüger · page ", vcFooterOf: " of " }
+  },
+    h("section", { class: "vc-report__page vc-report__cover", "aria-labelledby": `${id}-title` },
+      h("p", { class: "vc-report__brand" }, icon("check"), APP.name),
+      h("div", { class: "vc-report__heading" },
+        h("h2", { class: "vc-report__title", id: `${id}-title` }, `${caseTitle}: from a tip to a costed fix`),
+        h("p", { class: "vc-report__subtitle" }, "What the agent found, what it costs and what a person decided. Nothing was sent."),
+        h("p", { class: "vc-cluster vc-cluster--sm" },
+          h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "AI-generated summary for discussion"),
+          h("span", { class: "vc-tag" }, "Fictional company, no client data"))),
+      h("dl", { class: "vc-report__meta" },
+        h("dt", {}, "Date"), h("dd", {}, date),
+        h("dt", {}, "Mode"), h("dd", {}, live ? `Live, Claude ${run.model || ""}`.trim() : "Simulation, a scripted run of the agent"),
+        h("dt", {}, "Company"), h("dd", {}, "GlobalCorp SE, fictional"),
+        h("dt", {}, "Language"), h("dd", {}, "English"))),
+    h("section", { class: "vc-report__page", "aria-labelledby": `${id}-summary` },
+      h("h3", { id: `${id}-summary` }, "The agent's summary"),
+      h("p", { class: "vc-cluster vc-cluster--sm" }, h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "Written by the AI; every figure checked against the engine's")),
+      summary(plainText(world, run.report?.markdown || ""))),
+    h("section", { class: "vc-report__page", "aria-labelledby": `${id}-decisions` },
+      h("h3", { id: `${id}-decisions` }, "Who decided what"),
+      h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact" },
+        h("thead", {}, h("tr", {}, h("th", { scope: "col" }, "What"), h("th", { scope: "col" }, "Outcome"), h("th", { scope: "col" }, "Decided by"))),
+        h("tbody", {}, rows.map(([a, b, c]) => h("tr", {}, h("th", { scope: "row" }, a), h("td", {}, b), h("td", {}, c)))))),
+      h("p", {}, "Approving a draft sends nothing: this prototype has no email or ERP (enterprise resource planning) connection. The audit log, a download of its own, records every event and every decision."),
+      byline()),
+    h("p", { class: "vc-report__footer" }, `Created with ${APP.name} · ${SITE} · Built by Victor Pflüger`));
+}

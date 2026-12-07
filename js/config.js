@@ -5,7 +5,7 @@ export const APP = {
   name: "Data Quality Agent",
   fullName: "Procurement Data Quality Agent",
   subtitle: "Procurement data quality",
-  version: "2.2.0"
+  version: "3.0.0"
 };
 
 export const ANTHROPIC = {
@@ -64,14 +64,10 @@ export const FX_USD_EUR = 0.894;
 // api.anthropic.com. tests/policy.mjs checks that the policy says so.
 export const OPEN_DATA = {};
 
-// Every browser storage key, all under this app's own prefix. GitHub Pages serves all of an
-// account's project sites from one origin, so a sister app (Rebate Hunter uses "rh.", Navigator
-// "nav.", the Timetable Translator "tt.", Repack Pilot "rp.") must never share a key with this one.
-// Vici keeps its own: the theme ("vc-theme") and whether this tab has seen the guide.
-const P = `${APP.id}.`;
-export const STORAGE = {
-  apiKey: `${P}anthropic.key`           // sessionStorage: this tab only
-};
+// The page keeps nothing in the browser (Vici 2.0, "Nothing is kept"): the API key and everything the
+// agent makes live in the page's memory and leave only as a download the person starts. Only Vici's own
+// keys persist: the theme ("vc-theme") and whether this tab has seen the guide.
+export const STORAGE = {};
 
 // The case the page opens on and the guide's talk track follows: Paying too early, the one a
 // newcomer follows best (invoices paid within 14 days although the contracts say 60).
