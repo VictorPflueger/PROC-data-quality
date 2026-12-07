@@ -187,12 +187,13 @@ function tipStep(run, ctx) {
     : n ? ["One sentence from a colleague points at ", `${int(n)} wrong records`, ""]
       : ["One sentence from a colleague starts the agent", "", ""];
   const body = [
+    // The tip comes first: it is the step's point. The case menu and the panels' relation follow.
     panel(AGENT,
-      h("p", { class: "relation", dataset: { vcRelation: "" } }, "Left, what the agent does and what you decide; right, the evidence it works from."),
-      h("div", { class: "vc-field case-pick" }, h("label", { class: "vc-label", for: "case-select" }, "Case"), select),
       h("p", { class: "tip-from" }, `A tip came in. ${scenario.hint}.`),
       h("blockquote", { class: "tip-quote" }, `“${scenario.tip}”`),
-      h("p", {}, "That sentence is all the agent gets. It works out the rest from the company's data.")),
+      h("p", {}, "That sentence is all the agent gets. It works out the rest from the company's data."),
+      h("div", { class: "vc-field case-pick" }, h("label", { class: "vc-label", for: "case-select" }, "Case"), select),
+      h("p", { class: "relation", dataset: { vcRelation: "" } }, "Left, what the agent does and what you decide; right, the evidence it works from.")),
     panel(EVIDENCE,
       exhibit("0.1", "The fifteen rules the agent can run, by the data they check", ruleTable(),
         "the prototype's rule catalogue, run over the fictional company's order lines of the last 365 days, its suppliers, materials and contracts."))
@@ -203,7 +204,7 @@ function tipStep(run, ctx) {
   const turn = started
     ? { ask: "The agent has started. Next, what the fifteen rules find.", actions: [nextButton(0, ctx), restartButton(ctx), run.mode === "live" && run.status === "running" ? null : live].filter(Boolean) }
     : { ask: "Hand the agent this tip. It stops at every decision, and only your decisions move the figures.", actions: [h("button", { class: "vc-button", type: "button", id: "btn-start", dataset: { dqNext: "" }, on: { click: () => handlers.onStart("simulation") } }, "Start the agent", icon("chevron-right")), live] };
-  return { claim, sub: "An AI agent turns a tip about wrong purchasing data into a costed fix for you to approve. The company and all its data are fictional, and nothing is ever sent.", body, turn };
+  return { claim, sub: "An AI agent turns a tip about wrong purchasing data into a costed fix you approve. The company and its data are fictional; nothing is ever sent.", body, turn };
 }
 
 // ---- step 1: Spot -------------------------------------------------------------------------------------
