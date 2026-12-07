@@ -82,5 +82,6 @@ export function recordNames(world) {
   const all = new Set();
   for (const l of world?.po_lines || []) if (l.short_text) all.add(l.short_text);
   for (const m of world?.materials || []) if (m.description) all.add(m.description);
-  return [...all].filter((s) => /(?<![\p{L}\p{N}])\p{Lu}[\p{Lu}\p{N}]+(?![\p{L}\p{N}])/u.test(s)).sort((a, b) => b.length - a.length);
+  for (const s of world?.suppliers || []) if (s.name) all.add(s.name); // company forms such as "S.L." or "B.V." stand as registered
+  return [...all].filter((s) => /(?<![\p{L}\p{N}])\p{Lu}[\p{Lu}\p{N}]+(?![\p{L}\p{N}])|\p{Lu}\.\p{Lu}/u.test(s)).sort((a, b) => b.length - a.length);
 }

@@ -347,7 +347,7 @@ function reviewExhibit(run, ctx) {
   if (done) return { exhibit: ex, turn: onwards(run, 2, ctx, ASK[2]) };
   // The bar's main action is the one that moves the review on: Approve all while lines wait, then Confirm.
   const confirm = h("button", { type: "button", class: ["vc-button", all ? "" : "vc-button--secondary"], id: "btn-review-confirm", disabled: !all, dataset: all ? { dqNext: "" } : {}, on: { click: () => handlers.onReview(req.review_id, items.map((it) => ({ line_id: it.line_id, decision: choice.get(it.line_id) }))) } }, icon("check"), "Confirm the review");
-  const approveAll = h("button", { type: "button", class: ["vc-button", all ? "vc-button--secondary" : ""], id: "btn-review-all", dataset: all ? {} : { dqNext: "" }, on: { click: () => { for (const it of items) choice.set(it.line_id, "approved"); handlers.onRerender(); } } }, "Approve all");
+  const approveAll = h("button", { type: "button", class: ["vc-button", all ? "vc-button--secondary" : ""], id: "btn-review-all", dataset: all ? {} : { dqNext: "" }, on: { click: () => { for (const it of items) if (!choice.has(it.line_id)) choice.set(it.line_id, "approved"); handlers.onRerender(); } } }, decided ? "Approve the rest" : "Approve all");
   const turn = {
     ask: all ? "Every line is decided: confirm the review. Only what you approve counts." : `Approve or reject each suggestion, then confirm. ${plural(items.length - decided, "line is", "lines are")} still open.`,
     actions: all ? [confirm, approveAll] : [approveAll, confirm]
@@ -413,7 +413,7 @@ function optionCells(f, n) {
     fixes: `${int(f.closed)} of ${int(n)} records${mass ? "" : ", expected"}`,
     avoids: yearly > 0 && now > 0 ? `${euro(yearly)} a year and ${euro(now)} at once` : yearly > 0 ? `${euro(yearly)} a year` : now > 0 ? `${euro(now)} at once` : "no interest cost",
     prevents: Number(f.prevented_per_year) > 0 ? `about ${int(f.prevented_per_year)} a year, from day ${int(f.prevents_after_days || 0)}` : "nothing new",
-    costs: `${euro(f.effort_eur || 0)} one-off, ${plural(f.days || 0, "day", "days")}`
+    costs: `${euro(f.effort_eur || 0)} one-off; ${mass ? "lines corrected in" : "follow-ups over"} ${plural(f.days || 0, "day", "days")}`
   };
 }
 
@@ -494,7 +494,7 @@ function proposeStep(run, ctx) {
   if (open) {
     turn = {
       ask: "Approve a fix or accept the risk. Only your decision moves the figures.",
-      actions: rec ? [h("button", { type: "button", class: "vc-button", id: "btn-decide", dataset: { dqNext: "" }, on: { click: () => handlers.onDecide(rec.id, "approved") } }, icon("check"), `Approve path ${rec.id}`)] : []
+      actions: rec && !rejected.has(rec.id) ? [h("button", { type: "button", class: "vc-button", id: "btn-decide", dataset: { dqNext: "" }, on: { click: () => handlers.onDecide(rec.id, "approved") } }, icon("check"), `Approve path ${rec.id}`)] : []
     };
   } else if ((ok || run.report) && reachable(run, 5)) {
     turn = { ask: ok ? ASK[4] : "Every path was rejected.", actions: [nextButton(4, ctx, ok ? NEXT[4] : "Next: the report")] };
