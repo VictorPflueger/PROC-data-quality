@@ -107,7 +107,9 @@
 .boot-status { display: flex; align-items: center; gap: var(--vc-space-3); margin: 0 0 var(--vc-space-4); font-size: var(--vc-font-size-lg); }
 .boot[data-state="failed"] .boot-status .vc-spinner { display: none; }
 .boot-detail { margin: 0 0 var(--vc-space-4); }
-.boot-help { color: var(--vc-text-muted); }
+/* The help waits 5 s: a page that starts normally never shows it; one opened from disk shows it after the wait. */
+.boot-help { color: var(--vc-text-muted); animation: boot-help-late 0s linear 5s both; }
+@keyframes boot-help-late { from { visibility: hidden; } to { visibility: visible; } }
 .boot-help p { margin: 0 0 var(--vc-space-3); max-width: 70ch; }
 
 /* ---- narrow windows: the screen flows as a page (Vici), the panels stack ---------------------------- */

@@ -276,7 +276,7 @@ await runCase("steps", async (c) => {
   ok(c, "the drafts say it is your turn, and the main action approves the next draft", /^Approve or reject each draft/.test(s5.ask) && s5.main === `Approve draft 1 of ${exp.drafts.length}`, JSON.stringify(s5));
   await approveDrafts(nx.page);
   const s6 = await shown(nx.page);
-  ok(c, "with the report done, nothing asks for a turn: the bar offers the report and Start again", !s6.main && !(await yours(nx.page)).length && s6.actions.includes("Start again") && s6.actions.includes("Save the report as PDF"), JSON.stringify(s6));
+  ok(c, "with the report done, nothing asks for a turn: the bar offers the report and Start again", !s6.main && !(await yours(nx.page)).length && s6.actions.includes("Start again") && s6.actions.includes("Save as PDF"), JSON.stringify(s6));
   await nx.context.close();
 
   // On a step, the bar's main action draws the eye after six idle seconds, and a key calms it again.

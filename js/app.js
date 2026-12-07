@@ -9,7 +9,7 @@
 import { bus, newRunId } from "./events.js";
 import { emptyRun, applyEvent, STEPS, approved } from "./run_model.js";
 import { viewStep } from "./steps_view.js";
-import { writeOutShortForms } from "./shortforms.js";
+import { writeOutShortForms, markRecordNames, recordNames } from "./shortforms.js";
 import { createKpis, previewOf } from "./kpis.js";
 import { createSimulationPlayer } from "./simulation.js";
 import { createLiveAgent } from "./agent.js";
@@ -34,6 +34,7 @@ const longDate = () => appToday().toLocaleDateString("en-GB", { weekday: "long",
 
 export async function initApp() {
   const world = window.WORLD;
+  let names = null; // record names that carry a short form (js/shortforms.js), worked out once
   const scenarios = window.SCENARIOS || [];
   const byId = (id) => scenarios.find((s) => s.id === id);
   const params = new URLSearchParams(location.search);
@@ -190,6 +191,7 @@ export async function initApp() {
     }
     lastStep = state.step;
     renderKpis();
+    markRecordNames(document.getElementById("main"), names || (names = recordNames(world)));
     writeOutShortForms(document.getElementById("main"));
   }
 

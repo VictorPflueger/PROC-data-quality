@@ -42,3 +42,44 @@ export function writeOutShortForms(root) {
     if (changed) node.nodeValue = text;
   }
 }
+
+/**
+ * Marks record names (an order line's text as the catalogue writes it, "V-belt SPA 1250") as quoted records,
+ * so their own short forms stand as written. Only names that carry a short form are marked. Idempotent.
+ */
+export function markRecordNames(root, names) {
+  if (!root || !names?.length) return;
+  const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const re = new RegExp(names.map(esc).join("|"), "g");
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, {
+    acceptNode: (n) => (n.parentElement?.closest(SKIP) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT)
+  });
+  const nodes = [];
+  for (let n = walker.nextNode(); n; n = walker.nextNode()) nodes.push(n);
+  for (const node of nodes) {
+    const text = node.nodeValue;
+    re.lastIndex = 0;
+    if (!re.test(text)) continue;
+    re.lastIndex = 0;
+    const frag = document.createDocumentFragment();
+    let at = 0;
+    for (let m = re.exec(text); m; m = re.exec(text)) {
+      if (m.index > at) frag.append(text.slice(at, m.index));
+      const span = document.createElement("span");
+      span.dataset.vcVerbatim = "";
+      span.textContent = m[0];
+      frag.append(span);
+      at = m.index + m[0].length;
+    }
+    if (at < text.length) frag.append(text.slice(at));
+    node.replaceWith(frag);
+  }
+}
+
+/** The record names in a world that carry a short form, longest first so a longer name wins. */
+export function recordNames(world) {
+  const all = new Set();
+  for (const l of world?.po_lines || []) if (l.short_text) all.add(l.short_text);
+  for (const m of world?.materials || []) if (m.description) all.add(m.description);
+  return [...all].filter((s) => /(?<![\p{L}\p{N}])\p{Lu}[\p{Lu}\p{N}]+(?![\p{L}\p{N}])/u.test(s)).sort((a, b) => b.length - a.length);
+}

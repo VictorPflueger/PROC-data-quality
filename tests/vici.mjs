@@ -53,7 +53,7 @@ check(!g.length, `the guide follows Vici's standard, a row in How it works for e
 check(/<h2 class="vc-dialog__title" id="guide-title">How the prototype works<\/h2>/.test(html), "the guide is titled How the prototype works");
 check(/<dialog class="vc-dialog vc-guide" id="guide"[^>]*\bdata-vc-guide-auto\b/.test(html), "the guide opens by itself on a new tab (data-vc-guide-auto)");
 const kpis = [...html.matchAll(/\bdata-vc-kpi="([^"]+)"/g)].map((m) => m[1]);
-check(kpis.join("|") === "At stake a year|Records fixed|Detection to decision|Session cost", `the header marks its four key figures (${kpis.join(", ")})`);
+check(kpis.join("|") === "At stake a year|Records fixed|Detection to decision|A live run would cost", `the header marks its four key figures (${kpis.join(", ")})`);
 const b = bylineProblems(html);
 check(!b.length, `the byline follows Vici's standard${b.length ? `: ${b.join("; ")}` : ""}`);
 const w = writingProblems(html);

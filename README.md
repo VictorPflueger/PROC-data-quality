@@ -30,7 +30,7 @@ Top right, beside each claim, they answer first: before anything runs, they show
 | At stake a year | The financing cost a year if nothing changes; after your decision, what is left |
 | Records fixed | 0 until you decide; then the records the approved fix corrects, projected until a re-scan no longer finds them |
 | Detection to decision | The time from the scan to your decision; below it, how long the oldest of these exceptions has waited |
-| Session cost | In a simulation, *A live run would cost*: the same run's estimate on Claude, and *this replay: €0*; in a live run, what it spent, measured |
+| A live run would cost | In a simulation: the same run's estimate on Claude, and *this replay: €0*; in a live run, named *Session cost*, what it spent, measured |
 
 ## Presenting it
 

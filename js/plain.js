@@ -110,6 +110,11 @@ export function plainText(world, text) {
     const name = supplierName(world, id);
     return name ? name : m;
   });
+  // An order line reads as what was ordered ("pH buffer solution 4, 500 ml"); its number stays in the data
+  // and the audit log.
+  out = out.replace(/\b(\d{10}\/\d{1,3})\b/g, (m, id) => ix.lines.get(id)?.short_text || m);
+  // A purchase order by its number reads as "an order".
+  out = out.replace(/\b(?:purchase )?order (\d{10})\b/g, (m, id) => ([...ix.lines.values()].some((l) => l.po === id) ? "the order" : m));
   // A contract is the supplier's contract ("the Lumen Labware contract"); its number stays in the data.
   out = out.replace(/\b(?:the )?contract (\d{10})\b/g, (m, id) => contractName(world, id) || m);
   // A supplier's account named by its number ("supplier account 80013") becomes the supplier's name.

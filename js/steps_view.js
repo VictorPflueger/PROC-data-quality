@@ -90,6 +90,7 @@ function did(run, n, world) {
 }
 
 const KEY_WORDS = { plant: "plant", company_code: "company code", supplier: "supplier", channel: "ordering channel", buyer: "buyer", requester: "requester", created_by: "who created the order", material_group: "material group", onboarding_channel: "onboarding channel", week_detected: "week found" };
+const SHARE_WORDS = { created_by: "order creator", week_detected: "week found" };
 const PRODUCT_WORDS = { po_line: "order lines", contract: "contracts", supplier: "suppliers", material: "materials", user_org: "people", exception_log: "the exception log" };
 
 function toolSentence(x, world) {
@@ -264,7 +265,9 @@ function checkStep(run, ctx) {
     else if (x.kind === "tool" && x.name === "erp_get_record") reads += 1;
     else if ((x.kind === "say" || x.kind === "finding" || x.kind === "confirmed") && x.text) chain.push(["say", "Found", strip(plainText(world, x.text)), true]);
   }
-  if (reads) chain.push(["check", "Read", `${plural(reads, "record", "records")} behind the exceptions, to see what they have in common`, false]);
+  // Every record the agent opened, and, once the case exists, how many of them are the case's own (exhibit 2.1).
+  const own = run.alert && Number.isFinite(run.alert.records_read) && run.alert.records_read !== reads ? `, ${int(run.alert.records_read)} of them in the case,` : "";
+  if (reads) chain.push(["check", "Read", `${plural(reads, "record", "records")}${own} to see what the exceptions have in common`, false]);
   const alert = run.alert;
   const scan = run.scans[run.scans.length - 1];
   const n = alert?.exceptions ?? (scan ? scanFacts(world, scan).n : 0);
@@ -294,17 +297,17 @@ function checkStep(run, ctx) {
 }
 
 function caseExhibit(alert, world, run) {
-  const group = alert.group_values ? Object.keys(alert.group_values).map((k) => KEY_WORDS[k] || k).join(" and ") : "one group";
+  const group = alert.group_values ? Object.keys(alert.group_values).map((k) => SHARE_WORDS[k] || KEY_WORDS[k] || k).join(" and ") : "group";
   const review = run.review?.decision ? run.review.decision.decisions || [] : null;
   const rows = h("dl", { class: "case-rows" },
     h("div", { class: "is-point" }, h("dt", {}, "Root cause", aiTag()), h("dd", {}, plainText(world, alert.root_cause))),
-    h("div", {}, h("dt", {}, "Fix at the source", aiTag()), h("dd", {}, plainText(world, alert.fix_at_source))),
     h("div", {}, h("dt", {}, "Who must act"), h("dd", {}, h("ul", { class: "people" }, (alert.routing || []).map((r) =>
       h("li", {}, h("span", {}, personLine(world, r.person)), h("span", { class: "count" }, plural(r.count, "exception", "exceptions"))))))),
-    h("div", {}, h("dt", {}, "Evidence"), h("dd", {}, `${int(alert.exceptions)} exceptions on ${euro(alert.spend_eur)} of orders. ${alert.share >= 0.9995 ? "All of them" : `${pct1(alert.share)} of them`} share one ${group}; the agent read ${plural(alert.records_read, "record", "records")}.`)),
+    h("div", {}, h("dt", {}, "Evidence"), h("dd", {}, `${int(alert.exceptions)} exceptions on ${euro(alert.spend_eur)} of orders, ${alert.share >= 0.9995 ? "all" : `${pct1(alert.share)}`} with one ${group}; ${plural(alert.records_read, "record", "records")} of the case read.`)),
+    h("div", {}, h("dt", {}, "Fix at the source", aiTag()), h("dd", {}, plainText(world, alert.fix_at_source))),
     review ? h("div", {}, h("dt", {}, "Your review"), h("dd", {}, `${int(review.filter((d) => d.decision === "approved").length)} of ${int(review.length)} AI suggestions approved`)) : null);
-  return exhibit("2.1", h("span", {}, "The case: its cause, the fix and who must act ", uncheckedTag(alert.unchecked)), rows,
-    `the agent's check of ${plural(alert.records_read, "record", "records")}; the cause and the fix are the AI's words, the counts and sums the engine's.`);
+  return exhibit("2.1", h("span", {}, "The case: its cause, who must act and the fix ", uncheckedTag(alert.unchecked)), rows,
+    `the agent's check of ${plural(alert.records_read, "record", "records")} of the case; the cause and the fix are the AI's words, the counts and sums the engine's.`);
 }
 
 function reviewExhibit(run, ctx) {
@@ -373,7 +376,7 @@ function calculateStep(run, ctx) {
     ? [
       ["Paid too early last year", euro(E), "already paid; no fix gets it back", false],
       ["Still avoidable", euro(c.unpaid_cost_eur || 0), "on lines not yet paid", false],
-      ["If nothing changes", `${euro(nothing.gains_cost_eur_per_year || 0)} a year`, `about ${int(nothing.gains_per_year || 0)} more exceptions a year`, true],
+      ["If nothing changes", `${euro(nothing.gains_cost_eur_per_year || 0)} a year`, `about ${int(nothing.gains_per_year || 0)} new exceptions a year against ${int(c.n || 0)} in this case, so it outgrows last year`, true],
       ["Orders affected", euro(c.spend_eur || 0), `on ${plural(c.n || 0, "record", "records")}`, false]
     ]
     : [
@@ -526,15 +529,15 @@ function prepareStep(run, ctx) {
   const body = [panel(AGENT, draftEx)];
   if (run.report) {
     body.push(panel(EVIDENCE, exhibit("5.2", "The report, ready to save or print", buildReport(run, world, ctx.scenario.title), "the run's audit log and the engine's figures; the summary is the AI's words.", { extra: "report-exhibit" })));
-  } else body.push(panel(EVIDENCE, exhibit("5.2", "The report", h("div", { class: "vc-empty" }, waiting(pending ? "The report follows your approvals." : run.status === "running" ? "The agent is still at work." : "This run ended without a report.")), "the run's audit log.")));
+  } else body.push(panel(EVIDENCE, exhibit("5.2", "The report", h("div", { class: "vc-empty" }, run.status === "running" && !pending ? waiting("The agent is still at work.") : h("p", { class: "step-wait" }, pending ? "The report follows your approvals." : "This run ended without a report.")), "the run's audit log.")));
   let turn;
   if (run.report) {
     turn = {
-      ask: "Every decision is in the audit log. Save the report or download the log; nothing left this page.",
+      ask: "Every decision is in the audit log. Nothing left this page.",
       actions: [
-        h("button", { type: "button", class: "vc-button", id: "btn-report-pdf", on: { click: () => handlers.onPrintReport() } }, icon("download"), "Save the report as PDF"),
-        h("button", { type: "button", class: "vc-button vc-button--secondary", id: "btn-report-html", on: { click: () => handlers.onDownloadReport() } }, "Download the report"),
-        h("button", { type: "button", class: "vc-button vc-button--secondary", id: "btn-audit", on: { click: () => handlers.onDownloadAudit() } }, "Download the audit log"),
+        h("button", { type: "button", class: "vc-button", id: "btn-report-pdf", on: { click: () => handlers.onPrintReport() } }, icon("download"), "Save as PDF"),
+        h("button", { type: "button", class: "vc-button vc-button--secondary", id: "btn-report-html", on: { click: () => handlers.onDownloadReport() } }, "Download report"),
+        h("button", { type: "button", class: "vc-button vc-button--secondary", id: "btn-audit", on: { click: () => handlers.onDownloadAudit() } }, "Download audit log"),
         restartButton(ctx)
       ]
     };

@@ -10,6 +10,7 @@ import { plainText } from "./plain.js";
 import { approved } from "./run_model.js";
 import { KIND_LABELS } from "./drafts.js";
 import { APP } from "./config.js";
+import { euro, int } from "./format.js";
 
 const SITE = "https://victorpflueger.github.io/PROC-data-quality/";
 const icon = (name) => h("span", { class: `vc-icon vc-icon--${name}`, "aria-hidden": "true" });
@@ -34,6 +35,28 @@ function byline() {
       h("span", { class: "vc-byline__name" }, "Victor Pflüger"),
       h("img", { class: "vc-platform-mark", src: "vici/assets/marks/linkedin.png", alt: "LinkedIn", width: "840", height: "779" })),
     h("a", { class: "vc-byline__icon", href: "https://victorpflueger.github.io/VIP/index.html", rel: "author", "aria-label": "Victor Pflüger's website" }, icon("globe")));
+}
+
+/** The engine's own figures for the decision, so the report carries them whatever the AI's summary says. */
+function engineRows(run, world) {
+  const o = run.options;
+  if (!o) return [];
+  const ok = approved(run);
+  const nf = o.nothing?.figures || {};
+  const atStake = Number(nf.gains_cost_eur_per_year) || 0;
+  const n = o.case?.n || run.alert?.exceptions || 0;
+  const rows = [["Records in the case", int(n)]];
+  if (atStake > 0) rows.push(["At stake if nothing changes", `${euro(atStake)} a year`]);
+  else rows.push(["New exceptions if nothing changes", `about ${int(nf.gains_per_year || 0)} a year`]);
+  if (ok && ok.nothing) rows.push(["Your decision", "Accept the risk"]);
+  else if (ok) {
+    const f = ok.option?.figures || {};
+    rows.push(["Your decision", `Path ${ok.decision.option_id}: ${plainText(world, ok.option?.title || "")}`]);
+    rows.push(["Records it fixes", `${int(f.closed || 0)} of ${int(n)}`]);
+    rows.push(["One-off cost", euro(f.effort_eur || 0)]);
+    if (atStake > 0) rows.push(["Still at stake after it", `${euro(Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
+  } else rows.push(["Your decision", "Every path was rejected"]);
+  return rows;
 }
 
 /** The report of a finished run, as an article for the stage and for Vici.report. */
@@ -67,7 +90,10 @@ export function buildReport(run, world, caseTitle = "The case") {
         h("dt", {}, "Company"), h("dd", {}, "GlobalCorp SE, fictional"),
         h("dt", {}, "Language"), h("dd", {}, "English"))),
     h("section", { class: "vc-report__page", "aria-labelledby": `${id}-summary` },
-      h("h3", { id: `${id}-summary` }, "The agent's summary"),
+      h("h3", { id: `${id}-summary` }, "The engine's figures and the agent's summary"),
+      engineRows(run, world).length ? h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact" },
+        h("caption", {}, "Worked out by the rule engine, not the AI"),
+        h("tbody", {}, engineRows(run, world).map(([a, b]) => h("tr", {}, h("th", { scope: "row" }, a), h("td", {}, b)))))) : null,
       h("p", { class: "vc-cluster vc-cluster--sm" }, h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "Written by the AI; every figure checked against the engine's")),
       summary(plainText(world, run.report?.markdown || ""))),
     h("section", { class: "vc-report__page", "aria-labelledby": `${id}-decisions` },

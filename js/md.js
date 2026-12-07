@@ -3,6 +3,8 @@
 // Supported: # ## ### headings, paragraphs, - / * / 1. lists, > quotes, --- rules, | tables |,
 // **bold**, *italic*, ~~strike~~, `code`, [links](https://…) (http/https only).
 
+const SEPARATOR = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)+\|?\s*$/;
+
 export function renderMarkdown(src) {
   const root = document.createElement("div");
   root.className = "md vc-prose";
@@ -27,9 +29,10 @@ export function renderMarkdown(src) {
       continue;
     }
 
-    if (/^\s*\|.*\|\s*$/.test(line) && i + 1 < lines.length && /^\s*\|?\s*:?-{2,}/.test(lines[i + 1])) {
+    // A table, with or without the outer pipes ("a | b" over "--- | ---").
+    if (/\|/.test(line) && i + 1 < lines.length && SEPARATOR.test(lines[i + 1])) {
       const rows = [];
-      while (i < lines.length && /^\s*\|.*\|\s*$/.test(lines[i])) rows.push(lines[i++]);
+      while (i < lines.length && lines[i].trim() && /\|/.test(lines[i])) rows.push(lines[i++]);
       root.appendChild(table(rows));
       continue;
     }
@@ -66,6 +69,7 @@ export function renderMarkdown(src) {
 
 function table(rows) {
   const t = document.createElement("table");
+  t.className = "vc-table vc-table--compact";
   const cells = (row) => row.trim().replace(/^\|/, "").replace(/\|$/, "").split("|").map((c) => c.trim());
   const head = document.createElement("thead");
   const tr = document.createElement("tr");
@@ -80,7 +84,7 @@ function table(rows) {
   }
   t.appendChild(body);
   const wrap = document.createElement("div");
-  wrap.className = "md-table";
+  wrap.className = "md-table vc-table-wrap";
   wrap.appendChild(t);
   return wrap;
 }
