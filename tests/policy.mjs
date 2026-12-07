@@ -5,7 +5,9 @@
 //             host any code connects to is api.anthropic.com;
 //   inline    no inline script or style: no <script> without src, no <style>, no style or on…
 //             attribute in index.html, and no code that writes a style attribute or a handler as text;
-//   storage   every browser storage key the app uses starts with "dq." except Vici's shared "vc-theme".
+//   storage   the app keeps nothing in the browser (Vici 2.0): js/config.js declares no storage key, no
+//             code of the app touches localStorage, sessionStorage or IndexedDB, and the API key lives in
+//             js/keystore.js' memory only. Vici's own theme and guide keys are Vici's.
 // Each check first proves on planted examples that it catches what it looks for.
 // Usage: node tests/policy.mjs
 import fs from "node:fs";
@@ -64,6 +66,9 @@ function jsInline(js) {
   for (const m of plain.matchAll(/\bnew\s+Function\s*\(|\beval\s*\(/g)) out.push(m[0]);
   return out;
 }
+function storageUses(js) {
+  return [...stripComments(js).matchAll(/\b(localStorage|sessionStorage|indexedDB)\b/g)].map((m) => m[1]);
+}
 function storageKeys(js) {
   return [...stripComments(js).matchAll(/(?:local|session)Storage\.(?:getItem|setItem|removeItem)\(\s*["'`]([^"'`]+)["'`]/g)].map((m) => m[1]);
 }
@@ -82,7 +87,9 @@ function storageKeys(js) {
     [htmlInline("<script>alert(1)</script>").length === 1, "an inline script"],
     [htmlInline('<div style="color:red"></div><button onclick="x()"></button>').length === 2, "inline style and handler"],
     [jsInline('el.setAttribute("style", "color:red");').length === 1, "a style attribute from code"],
-    [storageKeys('localStorage.setItem("introSeen", "1")').join() === "introSeen", "a storage key"]
+    [storageKeys('localStorage.setItem("introSeen", "1")').join() === "introSeen", "a storage key"],
+    [storageUses('sessionStorage.setItem(KEY, v); const d = indexedDB.open("x");').length === 2, "storage used without a literal key"],
+    [storageUses('// sessionStorage is not used').length === 0, "a comment about storage passes"]
   ];
   for (const [ok, what] of planted) check(ok, `self-test: ${what}`);
 }
@@ -127,14 +134,14 @@ const config = read("js/config.js");
 const prefix = /id:\s*"([a-z]+)"/.exec(config)[1];
 check(prefix === "dq", `the app's id is "dq" (${prefix})`);
 const storageBlock = /export const STORAGE = \{([\s\S]*?)\};/.exec(config)[1];
-const declared = [...storageBlock.matchAll(/`\$\{P\}([^`]+)`/g)].map((m) => `dq.${m[1]}`);
-check(declared.length >= 1 && /const P = `\$\{APP\.id\}\.`;/.test(config), `js/config.js declares ${declared.length} storage key(s), each under "dq." (${declared.join(", ")})`);
-const literal = [...js, "tests/lib/harness.mjs"].flatMap((f) => storageKeys(read(f)).map((k) => [f, k]));
-const strays = literal.filter(([, k]) => !k.startsWith("dq.") && k !== "vc-theme");
-check(!strays.length, `every literal storage key starts with "dq." or is Vici's "vc-theme"${strays.length ? `: ${strays.map(([f, k]) => `${k} (${f})`).join(", ")}` : ` (${literal.length} uses)`}`);
+check(!storageBlock.trim(), `js/config.js declares no storage key (Vici 2.0: nothing is kept)${storageBlock.trim() ? `: ${storageBlock.trim()}` : ""}`);
+const literal = js.flatMap((f) => storageKeys(read(f)).map((k) => [f, k]));
+const uses = js.flatMap((f) => storageUses(read(f)).map((u) => [f, u]));
+check(!uses.length && !literal.length, `no code of the app touches browser storage${uses.length ? `: ${uses.map(([f, u]) => `${u} (${f})`).join(", ")}` : ` (${js.length} files)`}`);
 const harness = read("tests/lib/harness.mjs");
-check(/KEYS = \{ apiKey: "dq\.anthropic\.key" \}/.test(harness), "the test harness uses the same key");
-check(/STORAGE\.apiKey/.test(read("js/keystore.js")) && /sessionStorage/.test(read("js/keystore.js")) && !/localStorage/.test(stripComments(read("js/keystore.js"))), "the API key is kept in session storage under STORAGE.apiKey, never in local storage");
+check(/KEYS = \{ apiKey: "dq\.anthropic\.key" \}/.test(harness), "the test harness names 2.x's key, so the live test can prove nothing is stored under it");
+const keystore = stripComments(read("js/keystore.js"));
+check(/let held = null;/.test(keystore) && !/Storage|indexedDB|document\.cookie/.test(keystore), "the API key is held in js/keystore.js' memory only: no storage, no cookie");
 
 for (const p of passes) console.log(`PASS  ${p}`);
 for (const f of failures) console.log(`FAIL  ${f}`);

@@ -10,8 +10,13 @@ site alone.
 |---|---|
 | `dist/*` | Vici's `dist/` folder: the stylesheet (`vici.css`, `vici.min.css`), its tokens (`vici-tokens.css`, `tokens.json`), the icon sprite, the theme script and `vici.js` with the How it works guide and the behaviours of its components |
 | `assets/fonts/*` | Source Sans 3, Source Serif 4 and Source Code Pro, as the stylesheet expects them, with the SIL Open Font License of each family |
-| `assets/brand/*` | Victor's portrait for the byline, and the brand icons |
-| `assets/logo/*` | Vici's logo files |
+| `assets/brand/*` | Victor's portrait for the byline |
+| `assets/brand/icons/*` | The brand's favicons, app icons, lockup images, web manifest and where they come from |
+| `assets/logo/*` | Vici's logo files at the top of the folder |
+| `assets/logo/vertex/*` | The vertex logo, its lockups and small sizes |
+| `assets/logo/monogram/*` | The monogram |
+| `assets/logo/wordmark/*` | The wordmark |
+| `assets/logo/archive/*/*` | Earlier logos (facet, honeycomb, vertex-hex), kept by Vici as an archive and unused here |
 | `assets/marks/*` | LinkedIn's and GitHub's marks, as their owners publish them, and where they come from |
 | `assets/docs/*` | The scripts and styles of Vici's own documentation pages, copied with `assets/` and unused here |
 | `LICENSE` | Vici's licence |

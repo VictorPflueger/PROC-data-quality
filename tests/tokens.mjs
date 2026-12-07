@@ -36,12 +36,18 @@ const SHELL_PAIRS = [
   ["Subtle text on the page", "text-subtle", "bg", "text"],
   ["Subtle text on quiet fills", "text-subtle", "bg-subtle", "text"],
   ["Merlot text (your turn, your decisions) on panels", "accent-text", "surface", "text"],
-  ["Merlot text on its soft tint", "accent-text", "accent-soft", "text"],
+  ["Merlot text on a selected tint", "accent-text", "surface-selected", "text"],
   ["Primary button and Approve", "on-accent", "accent", "text"],
   ["Primary button, hovered", "on-accent", "accent-hover", "text"],
   ["Primary button, pressed", "on-accent", "accent-pressed", "text"],
-  ["Secondary button and a pressed toggle", "on-accent-soft", "accent-soft", "text"],
-  ["Secondary button, hovered", "on-accent-soft", "accent-soft-hover", "text"],
+  ["Secondary button and a pressed toggle", "text", "surface-selected", "text"],
+  ["Secondary button, hovered", "text", "surface-hover", "text"],
+  ["Secondary button, pressed", "text", "surface-pressed", "text"],
+  ["The band: title, stepper and actions", "on-band", "band", "text"],
+  ["The band: its quieter words", "on-band-muted", "band", "text"],
+  ["The band, hovered", "on-band", "band-hover", "text"],
+  ["Vici's highlight under a point or a figure", "text", "highlight", "text"],
+  ["Muted words on the highlight", "text-muted", "highlight", "text"],
   ["Links", "text-link", "surface", "text"],
   ["Tooltips", "text-inverse", "surface-inverse", "text"],
   ["Danger text on its tint (alerts, tags, KPI tiles)", "danger-text", "danger-bg", "text"],
@@ -52,15 +58,16 @@ const SHELL_PAIRS = [
   ["Success text on panels", "success-text", "surface", "text"],
   ["Info (checking) text on its tint", "info-text", "info-bg", "text"],
   ["Info text on panels", "info-text", "surface", "text"],
-  ["AI text (lilac) on its tint: AI tags, hypotheses, revisions", "feature-text", "feature-bg", "text"],
-  ["AI text on panels", "feature-text", "surface", "text"],
+  ["AI tags (Vici 2.0 gives AI the info hue)", "info-text", "info-bg", "text"],
   ["Plain tags", "neutral-text", "neutral-bg", "text"],
   ["Count badges", "on-accent", "accent", "text"],
   ["Focus ring on panels", "focus", "surface", "mark"],
   ["Focus ring on the page and the control bar", "focus", "bg", "mark"],
   ["Focus ring on quiet fills", "focus", "bg-subtle", "mark"],
   ["Focus ring on the canvas", "focus", "bg-sunken", "mark"],
-  ["Focus ring on a soft merlot fill", "focus", "accent-soft", "mark"],
+  ["Focus ring on a selected tint", "focus", "surface-selected", "mark"],
+  // The band draws its focus ring in merlot 300 in both themes (Vici sets the band's own tokens,
+  // measured in the browser on the header's buttons): checked below as BAND_FOCUS.
   ["Inputs and outlined buttons: their border", "border-strong", "surface", "mark"],
   ["Outlined buttons on the page and the control bar", "border-strong", "bg", "mark"],
   ["A primary button's fill on panels", "accent", "surface", "mark"],
@@ -69,7 +76,7 @@ const SHELL_PAIRS = [
   ["Warning: icons and outlines", "warning-text", "surface", "mark"],
   ["Success: icons, ticks and outlines", "success-solid", "surface", "mark"],
   ["Info: icons and the checking pulse", "info-solid", "surface", "mark"],
-  ["AI: the sparkle and its outlines", "feature-solid", "surface", "mark"],
+  ["AI: the callout's rule", "info-solid", "surface", "mark"],
   ["Ink marks: the rail's done steps, neutral icons", "neutral-solid", "surface", "mark"],
   ["The simulation's tape: one stripe against the other", "text", "surface", "mark"],
   ["The simulation's word on the tape's wash", "text", "bg-subtle", "text"]
@@ -90,7 +97,6 @@ const SHELL_SEPARATIONS = [
   ["Comparison bars: the response cost vs doing nothing (danger)", "info-solid", "danger-solid"],
   ["Merlot text (your decision) vs danger", "accent-text", "danger-solid"],
   ["Merlot fill (primary button, LIVE) vs danger", "accent", "danger-solid"],
-  ["The soft merlot tint vs danger's tint", "accent-soft", "danger-bg"],
   ["A selected item's tint vs danger's tint", "surface-selected", "danger-bg"]
 ];
 const MIN_SEPARATION = 0.1;
@@ -209,5 +215,16 @@ if (gaps.length) {
   for (const g of gaps) console.log(`  - ${g}`);
   console.log("");
 }
+// The band's focus ring: merlot 300 on the band, in both themes (a mark: 3:1).
+console.log("\nThe band's focus ring (merlot 300 in both themes)");
+for (const theme of THEMES) {
+  const ring = vici.color?.merlot?.["300"];
+  const band = value(theme, "band");
+  const r = ring && band ? contrast(ring, band) : 0;
+  const ok = r >= 3;
+  if (!ok) failures += 1;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${r.toFixed(2).padStart(5)} : 1 (mark, needs 3)  ${theme}: merlot 300 ${ring} on --vc-band ${band}`);
+}
+
 console.log(failures ? `${failures} colour check(s) failed.` : `All colour checks passed (${pairs.length} pairs in two themes; ${gaps.length} separation gap(s) reported).`);
 process.exit(failures ? 1 : 0);
