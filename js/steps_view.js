@@ -412,7 +412,7 @@ function optionCells(f, n) {
   return {
     fixes: `${int(f.closed)} of ${int(n)} records${mass ? "" : ", expected"}`,
     avoids: yearly > 0 && now > 0 ? `${euro(yearly)} a year and ${euro(now)} at once` : yearly > 0 ? `${euro(yearly)} a year` : now > 0 ? `${euro(now)} at once` : "no interest cost",
-    prevents: Number(f.prevented_per_year) > 0 ? `about ${int(f.prevented_per_year)} a year, from day ${int(f.prevents_after_days || 0)}` : "nothing new",
+    prevents: Number(f.prevented_per_year) > 0 ? `about ${int(f.prevented_per_year)} a year, from day ${int(f.prevents_after_days || 0)} after approval` : "nothing new",
     costs: `${euro(f.effort_eur || 0)} one-off; ${mass ? "lines corrected in" : "follow-ups over"} ${plural(f.days || 0, "day", "days")}`
   };
 }
@@ -483,7 +483,7 @@ function proposeStep(run, ctx) {
   else if (ok) {
     const f = ok.option?.figures || {};
     const left = Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0));
-    claim = atStake > 0 ? [`Path ${ok.decision.option_id} leaves `, `${euro(left)} a year`, Number(f.prevents_after_days) > 0 ? ` at stake from day ${int(f.prevents_after_days)}` : " at stake"] : [`Path ${ok.decision.option_id} fixes `, `${int(f.closed || 0)} of ${int(n)} records`, ""];
+    claim = atStake > 0 ? [`Path ${ok.decision.option_id} leaves `, `${euro(left)} a year`, Number(f.prevents_after_days) > 0 ? ` at stake, from day ${int(f.prevents_after_days)} after approval` : " at stake"] : [`Path ${ok.decision.option_id} fixes `, `${int(f.closed || 0)} of ${int(n)} records`, ""];
   } else claim = atStake > 0 ? [`${cap(spell(o.options.length))} fixes, or keep paying `, `${euro(atStake)} a year`, ""] : [`${cap(spell(o.options.length))} ways to act on `, `${int(n)} records`, ", or leave them"];
   const absent = ["A", "B", "C", "D"].filter((x) => !o.options.some((p) => p.id === x));
   const absentNote = absent.length ? h("p", { class: "options-absent" }, `The engine knows four fix paths, A to D; ${absent.length === 1 ? `path ${absent[0]} does` : `paths ${absent.join(" and ")} do`} not apply to this case.`) : null;

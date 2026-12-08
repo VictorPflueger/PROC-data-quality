@@ -184,3 +184,21 @@ export function rejectedIds(run) {
   const seq = run.options?.options_seq;
   return new Set(run.decisions.filter((d) => d.decision === "rejected" && d.options_seq === seq).map((d) => d.option_id));
 }
+
+/**
+ * The approved path's figures as the person's draft decisions leave them: a path's correction (change
+ * request or follow-ups) and its prevention each count only while not every draft of that kind is rejected.
+ * Returns null without an approved path.
+ */
+export function effectiveFigures(run) {
+  const ok = approved(run);
+  if (!ok || ok.nothing || !ok.option) return null;
+  const f = { ...(ok.option.figures || {}) };
+  const of = (kinds) => run.drafts.filter((d) => kinds.includes(d.kind));
+  const allRejected = (list) => list.length > 0 && list.every((d) => d.status === "rejected");
+  const fixDropped = allRejected(of(["change_request", "follow_up"]));
+  const preventDropped = allRejected(of(["prevention"]));
+  if (fixDropped) { f.closed = 0; f.avoided_now_eur = 0; }
+  if (preventDropped) { f.future_avoided_eur_per_year = 0; f.prevented_per_year = 0; }
+  return { f, fixDropped, preventDropped, id: ok.decision.option_id };
+}

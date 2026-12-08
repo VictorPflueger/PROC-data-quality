@@ -7,10 +7,10 @@
 import { h } from "./dom.js";
 import { renderMarkdown } from "./md.js";
 import { plainText } from "./plain.js";
-import { approved } from "./run_model.js";
+import { approved, effectiveFigures } from "./run_model.js";
 import { KIND_LABELS } from "./drafts.js";
 import { APP } from "./config.js";
-import { writeOutShortForms } from "./shortforms.js";
+import { writeOutShortForms, markRecordNames, recordNames } from "./shortforms.js";
 import { euro, int } from "./format.js";
 
 const SITE = "https://victorpflueger.github.io/PROC-data-quality/";
@@ -51,13 +51,14 @@ function engineRows(run, world) {
   else rows.push(["New exceptions if nothing changes", `about ${int(nf.gains_per_year || 0)} a year`]);
   if (ok && ok.nothing) rows.push(["Your decision", "Accept the risk"]);
   else if (ok) {
-    const f = ok.option?.figures || {};
+    const eff = effectiveFigures(run);
+    const f = eff ? eff.f : ok.option?.figures || {};
     rows.push(["Your decision", `Path ${ok.decision.option_id}: ${plainText(world, ok.option?.title || "")}`]);
+    if (eff?.fixDropped) rows.push(["Its correction", "draft rejected by you, so no record is fixed"]);
+    if (eff?.preventDropped) rows.push(["Its prevention", "draft rejected by you, so new cases keep coming"]);
     rows.push(["Records it fixes", `${int(f.closed || 0)} of ${int(n)}`]);
     rows.push(["One-off cost", euro(f.effort_eur || 0)]);
-    const dropped = run.drafts.length > 0 && run.drafts.every((d) => d.status === "rejected");
-    if (dropped) rows.push(["Its drafts", "all rejected, so nothing goes out and nothing changes"]);
-    if (atStake > 0) rows.push(["Still at stake after it", `${euro(dropped ? atStake : Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
+    if (atStake > 0) rows.push(["Still at stake after it", `${euro(Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
   } else rows.push(["Your decision", "Every path was rejected"]);
   return rows;
 }
@@ -107,6 +108,7 @@ export function buildReport(run, world, caseTitle = "The case") {
       h("p", {}, "Approving a draft sends nothing: this prototype has no email or ERP (enterprise resource planning) connection. The audit log, a download of its own, records every event and every decision."),
       byline()),
     h("p", { class: "vc-report__footer" }, `Created with ${APP.name} · ${SITE} · Built by Victor Pflüger`));
+  markRecordNames(article, recordNames(world));
   writeOutShortForms(article); // the saved report stands alone: its short forms are written out in it
   return article;
 }

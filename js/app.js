@@ -272,9 +272,13 @@ export async function initApp() {
   function syncUrl() {
     const u = new URL(location.href);
     u.searchParams.set("case", slugOf(state.scenarioId));
-    if (state.step > 0) u.searchParams.set("step", String(state.step)); else u.searchParams.delete("step");
-    // The approved path rides in the link, so a reload or a shared link replays the person's choice.
+    // The approved path rides in the link, so a reload or a shared link replays the person's choice. A
+    // decision that cannot be replayed (accepting the risk needs its reason; every path rejected) links back
+    // to Propose with the decision open, never to a path the person did not choose.
     const ok = approved(state.run);
+    const refused = !ok?.option && (ok?.nothing || state.run.decisions.some((d) => d.decision === "rejected"));
+    const step = refused ? Math.min(state.step, 4) : state.step;
+    if (step > 0) u.searchParams.set("step", String(step)); else u.searchParams.delete("step");
     if (ok && !ok.nothing) u.searchParams.set("path", ok.decision.option_id); else u.searchParams.delete("path");
     history.replaceState(null, "", u);
   }
