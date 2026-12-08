@@ -753,6 +753,28 @@ await runCase("print", async (c) => {
     ok(c, `${cs}: risk accepted, memo rejected: the report says no memo records it and calls it a decision`, /though you rejected the memo that would record it/.test(text) && !/recorded in a memo/.test(text) && /from a tip to a decision/i.test(text) && !/costed fix/.test(text), text.slice(0, 300));
     await t.context.close();
   }
+  // Rejecting every path is the decision: the clock stops there and stays stopped on the report.
+  {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page);
+    await t.page.click("#btn-start");
+    await goStep(t.page, 4);
+    await t.page.waitForSelector(`${REC} [data-action="approve"]:not([disabled])`, { timeout: 10000 });
+    for (let i = 0; i < 6; i += 1) {
+      const r = t.page.locator('th[data-path]:not([data-path="nothing"]) [data-action="reject"]:not([disabled])');
+      if (!(await r.count())) break;
+      await r.first().click();
+      await t.page.waitForTimeout(250);
+    }
+    const at = (await kpi(t.page, "time")).value;
+    await t.page.waitForTimeout(2200);
+    const later = (await kpi(t.page, "time")).value;
+    await goStep(t.page, 5);
+    await t.page.waitForTimeout(500);
+    const onReport = (await kpi(t.page, "time")).value;
+    ok(c, "with every path rejected the clock stops at the last rejection", at === later && later === onReport, `${at} / ${later} / ${onReport}`);
+    await t.context.close();
+  }
   // Rejecting a draft: the report's summary no longer states the plan's figures; the engine's table holds them.
   {
     const t = await newPage({ width: 1280, height: 720 });

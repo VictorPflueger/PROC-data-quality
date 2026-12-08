@@ -384,7 +384,12 @@ export async function initApp() {
     applyEvent(state.run, ev);
     feedEstimate(ev);
     if (ev.type === "board_update" && ev.payload?.scan && state.scanWall === null) state.scanWall = performance.now();
-    if (ev.type === "option_decision" && ev.payload?.decision === "approved" && state.decisionWall === null) state.decisionWall = performance.now();
+    if (ev.type === "option_decision" && state.decisionWall === null) {
+      // The clock stops at the decision: an approval, or the last fix path rejected, which leaves nothing to draft.
+      const fixIds = (state.run.options?.options || []).map((o) => o.id).filter((id) => id !== "nothing");
+      const rejected = new Set([...state.run.decisions.filter((d) => d.decision === "rejected").map((d) => d.option_id), ev.payload?.decision === "rejected" ? ev.payload.option_id : null]);
+      if (ev.payload?.decision === "approved" || (fixIds.length && fixIds.every((id) => rejected.has(id)))) state.decisionWall = performance.now();
+    }
     if (ev.type === "notice" && ev.payload?.level && ev.payload.level !== "info") showBanner({ level: ev.payload.level, text: plainText(world, ev.payload.text) });
     if (ev.type === "run_end" && ["error", "incomplete", "aborted"].includes(ev.payload?.status) && !/Reset by the presenter/.test(ev.payload?.reason || "")) {
       showBanner({ level: ev.payload.status === "error" ? "error" : "warn", title: ev.payload.status === "aborted" ? "Run stopped" : "The run ended early", text: ev.payload.reason || "The agent did not finish the workflow." });
