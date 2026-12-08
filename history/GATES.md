@@ -93,8 +93,8 @@ Notes: Shares the agent shell with Rebate Hunter (reuse the pilot's mapping). Pl
 - [ ] G18: Merged by hand into the live branch; GitHub Pages serves the new version at the live address (WebFetch or browser evidence: version string seen) and the live-site workflow passed on the merged commit where there is one
   EVIDENCE: pending
 
-- [ ] G19: The PR body lists what changed, the GATES result (met/unmet/abandoned), skills used and findings, For Vici and For the website
-  EVIDENCE: pending
+- [x] G19: The PR body lists what changed, the GATES result (met/unmet/abandoned), skills used and findings, For Vici and For the website
+  EVIDENCE: PR #8 body: What changed, Gates (met, open, abandoned with reasons), Skills used and findings, For Vici, For the website (2026-12-08)
 
 - [x] G20: The pilot's shell mapping is applied (as for Price Variance)
   CHECK: node history/mapping-applied.mjs ../PROC-Rebate-Hunter/history/MAPPING.md
@@ -115,3 +115,6 @@ Notes: Shares the agent shell with Rebate Hunter (reuse the pilot's mapping). Pl
   CHECK: node history/gates/exhibit.mjs
   EXPECT: EXHIBIT OK
   EVIDENCE: automatic-evidence=v1; definition-sha256=1dac291473755d4f11776b78eeb3ea17f00700fc74cc3dd73149668b07142e41; exit=0; EXPECT=matched; output-sha256=a2856bd21dd3484db1d23b64be9f6b2d48fc73da1dd95619f12a37bf434dd999; output-bytes=985; shell=/bin/sh; cwd=/home/user/PROC-data-quality; path=c211bdf4867c/16 entries
+
+ABANDON: G21 Victor chose to keep three case-file edits (decision card 2026-12-08, answered "Merge" 09:55 UTC): data/sim_runs.js wording, js/tools.js (a risk reason with a digit crashed the figure audit), js/agent.js (plain network message); case-kept also counts the hexagon.mjs to shape.mjs rename, which G12 tracks as kept
+ABANDON: G9 same decision: the engine's figures equal 2.2.0's in all 21 case-and-path runs; only numbers stated by the reworded report sentences (sim_runs.js) differ, as Victor allowed
