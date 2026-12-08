@@ -10,6 +10,7 @@ import { plainText } from "./plain.js";
 import { approved } from "./run_model.js";
 import { KIND_LABELS } from "./drafts.js";
 import { APP } from "./config.js";
+import { writeOutShortForms } from "./shortforms.js";
 import { euro, int } from "./format.js";
 
 const SITE = "https://victorpflueger.github.io/PROC-data-quality/";
@@ -54,7 +55,9 @@ function engineRows(run, world) {
     rows.push(["Your decision", `Path ${ok.decision.option_id}: ${plainText(world, ok.option?.title || "")}`]);
     rows.push(["Records it fixes", `${int(f.closed || 0)} of ${int(n)}`]);
     rows.push(["One-off cost", euro(f.effort_eur || 0)]);
-    if (atStake > 0) rows.push(["Still at stake after it", `${euro(Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
+    const dropped = run.drafts.length > 0 && run.drafts.every((d) => d.status === "rejected");
+    if (dropped) rows.push(["Its drafts", "all rejected, so nothing goes out and nothing changes"]);
+    if (atStake > 0) rows.push(["Still at stake after it", `${euro(dropped ? atStake : Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
   } else rows.push(["Your decision", "Every path was rejected"]);
   return rows;
 }
@@ -73,7 +76,7 @@ export function buildReport(run, world, caseTitle = "The case") {
   rows.push(["The decision", decision, "You"]);
   for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}${d.recipient ? `, to ${plainText(world, d.recipient)}` : ""}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
   const id = "dq-report";
-  return h("article", {
+  const article = h("article", {
     class: "vc-report", id, lang: "en-GB", dataset: { theme: "light", vcFooterStart: `Created with ${APP.name}\n${SITE}`, vcFooterEnd: "Built by Victor Pflüger · page ", vcFooterOf: " of " }
   },
     h("section", { class: "vc-report__page vc-report__cover", "aria-labelledby": `${id}-title` },
@@ -104,4 +107,6 @@ export function buildReport(run, world, caseTitle = "The case") {
       h("p", {}, "Approving a draft sends nothing: this prototype has no email or ERP (enterprise resource planning) connection. The audit log, a download of its own, records every event and every decision."),
       byline()),
     h("p", { class: "vc-report__footer" }, `Created with ${APP.name} · ${SITE} · Built by Victor Pflüger`));
+  writeOutShortForms(article); // the saved report stands alone: its short forms are written out in it
+  return article;
 }

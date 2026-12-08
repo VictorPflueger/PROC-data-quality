@@ -347,10 +347,10 @@ function reviewExhibit(run, ctx) {
   if (done) return { exhibit: ex, turn: onwards(run, 2, ctx, ASK[2]) };
   // The bar's main action is the one that moves the review on: Approve all while lines wait, then Confirm.
   const confirm = h("button", { type: "button", class: ["vc-button", all ? "" : "vc-button--secondary"], id: "btn-review-confirm", disabled: !all, dataset: all ? { dqNext: "" } : {}, on: { click: () => handlers.onReview(req.review_id, items.map((it) => ({ line_id: it.line_id, decision: choice.get(it.line_id) }))) } }, icon("check"), "Confirm the review");
-  const approveAll = h("button", { type: "button", class: ["vc-button", all ? "vc-button--secondary" : ""], id: "btn-review-all", dataset: all ? {} : { dqNext: "" }, on: { click: () => { for (const it of items) if (!choice.has(it.line_id)) choice.set(it.line_id, "approved"); handlers.onRerender(); } } }, decided ? "Approve the rest" : "Approve all");
+  const approveAll = all ? null : h("button", { type: "button", class: ["vc-button", all ? "vc-button--secondary" : ""], id: "btn-review-all", dataset: all ? {} : { dqNext: "" }, on: { click: () => { for (const it of items) if (!choice.has(it.line_id)) choice.set(it.line_id, "approved"); handlers.onRerender(); } } }, decided ? "Approve the rest" : "Approve all");
   const turn = {
     ask: all ? "Every line is decided: confirm the review. Only what you approve counts." : `Approve or reject each suggestion, then confirm. ${plural(items.length - decided, "line is", "lines are")} still open.`,
-    actions: all ? [confirm, approveAll] : [approveAll, confirm]
+    actions: (all ? [confirm, approveAll] : [approveAll, confirm]).filter(Boolean)
   };
   return { exhibit: ex, turn };
 }
@@ -493,7 +493,7 @@ function proposeStep(run, ctx) {
   let turn;
   if (open) {
     turn = {
-      ask: "Approve a fix or accept the risk. Only your decision moves the figures.",
+      ask: rec && rejected.has(rec.id) ? "You rejected the recommended path. Approve another in the table, or accept the risk with a reason." : "Approve a fix or accept the risk. Only your decision moves the figures.",
       actions: rec && !rejected.has(rec.id) ? [h("button", { type: "button", class: "vc-button", id: "btn-decide", dataset: { dqNext: "" }, on: { click: () => handlers.onDecide(rec.id, "approved") } }, icon("check"), `Approve path ${rec.id}`)] : []
     };
   } else if ((ok || run.report) && reachable(run, 5)) {
@@ -530,7 +530,7 @@ function prepareStep(run, ctx) {
           h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { action: "reject" }, on: { click: () => handlers.onDraft(d.action_id, "rejected") } }, "Reject", h("span", { class: "vc-visually-hidden" }, ` draft ${k + 1}`)))
         : h("p", { class: "draft-status" }, d.status === "approved" ? "Approved by you. Not sent: this page has no email or ERP (enterprise resource planning) connection." : "Rejected by you"));
   });
-  const draftEx = exhibit("5.1", firstPending || !drafts.length ? "What the agent drafted, waiting for a person" : "What the agent drafted, decided by you", drafts.length ? h("div", { class: "drafts" }, drafts) : h("div", { class: "vc-empty" }, waiting(ok ? "Drafting." : "Decide in Propose first.")),
+  const draftEx = exhibit("5.1", firstPending || !drafts.length ? "What the agent drafted, waiting for a person" : "What the agent drafted, decided by you", drafts.length ? h("div", { class: "drafts" }, drafts) : h("div", { class: "vc-empty" }, (run.report?.outcome === "stopped" ? h("p", { class: "step-wait" }, "Every path was rejected, so the agent drafts nothing.") : waiting(ok ? "Drafting." : "Decide in Propose first."))),
     "drafted by the AI from the engine's figures and the case's records; the audit log records who approved what.");
   const body = [panel(AGENT, draftEx)];
   if (run.report) {

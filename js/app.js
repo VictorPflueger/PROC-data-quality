@@ -273,6 +273,9 @@ export async function initApp() {
     const u = new URL(location.href);
     u.searchParams.set("case", slugOf(state.scenarioId));
     if (state.step > 0) u.searchParams.set("step", String(state.step)); else u.searchParams.delete("step");
+    // The approved path rides in the link, so a reload or a shared link replays the person's choice.
+    const ok = approved(state.run);
+    if (ok && !ok.nothing) u.searchParams.set("path", ok.decision.option_id); else u.searchParams.delete("path");
     history.replaceState(null, "", u);
   }
 
@@ -379,8 +382,10 @@ export async function initApp() {
     }
     // A deep link (?step=5) takes the recommended path once the options are on screen.
     if (state.deepLink && state.deepLink >= 5 && ev.type === "options" && state.run.mode === "simulation") {
-      const rec = ev.payload.recommended;
-      queueMicrotask(() => decide(rec, "approved"));
+      const wanted = String(params.get("path") || "").toUpperCase();
+      const ids = (ev.payload.options || []).map((o) => o.id || o.path);
+      const pick = ids.includes(wanted) ? wanted : ev.payload.recommended;
+      queueMicrotask(() => decide(pick, "approved"));
     }
     if (state.deepLink && state.run.reached >= state.deepLink) { state.step = state.deepLink; state.deepLink = null; syncUrl(); }
     // Live too, the page never moves by itself: when the agent reaches the next step, the step's Next

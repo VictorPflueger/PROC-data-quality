@@ -96,6 +96,8 @@ export function createKpis(root) {
     // A case with no financing cost still grows: the note says by how much, so €0 does not read as "worth nothing".
     const zeroNote = gains > 0 ? `no financing cost; about ${int(gains)} new records a year` : "no financing cost in this case";
     const ok = approved(run);
+    // A path whose every draft the person rejected changes nothing: the figures go back to the case's own.
+    const dropped = !!ok && !ok.nothing && run.drafts.length > 0 && run.drafts.every((d) => d.status === "rejected");
     const n = alert ? alert.exceptions : pre?.n ?? facts?.n ?? null;
     const spend = alert ? alert.spend_eur : pre?.spend ?? null;
     const caseIds = alert?.exception_ids || null;
@@ -105,6 +107,8 @@ export function createKpis(root) {
     // At stake a year
     if (atStake === null) {
       set(tiles.cost, { value: "…", note: run.status === "idle" ? "costed once the agent runs" : "costed in step 3" });
+    } else if (ok && !ok.nothing && ok.option && dropped) {
+      set(tiles.cost, { value: euro(atStake), note: "its drafts were rejected: nothing goes out", state: atStake > 0 ? "risk" : "idle" });
     } else if (ok && !ok.nothing && ok.option) {
       const f = ok.option.figures;
       const avoided = Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0);
@@ -126,6 +130,8 @@ export function createKpis(root) {
     // Records fixed
     if (n === null) {
       set(tiles.fixed, { value: "0", note: run.status === "idle" ? "counted once the agent runs" : "the rules are running" });
+    } else if (ok && !ok.nothing && ok.option && dropped) {
+      set(tiles.fixed, { value: "0", unit: `of ${int(n)}`, note: "its drafts were rejected", state: "risk" });
     } else if (ok && !ok.nothing && ok.option) {
       const f = ok.option.figures;
       const projected = f.id === "A" || f.id === "C" || /mass/i.test(f.title || "");
