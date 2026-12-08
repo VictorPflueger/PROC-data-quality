@@ -30,7 +30,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: VictorPflueger/ViciDesign
-          ref: d0203e3fa7d06f57441831def2afbd655de01211
+          ref: bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235
           path: ViciDesign
           fetch-depth: 0
       - uses: actions/setup-node@v4
@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: VictorPflueger/ViciDesign
-          ref: d0203e3fa7d06f57441831def2afbd655de01211
+          ref: bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235
           path: ViciDesign
       - uses: actions/setup-node@v4
         with:
@@ -85,7 +85,7 @@ jobs:
       - run: npm install -g playwright@1.56.0 && npx playwright install --with-deps chromium
       - name: Browser suites
         working-directory: app
-        run: NODE_PATH="$(npm root -g)" node tests/run-all.mjs --require-vici presenter live_ui hexagon
+        run: NODE_PATH="$(npm root -g)" node tests/run-all.mjs --require-vici presenter live_ui shape
         env:
           DQ_TEST_OUT: ${{ runner.temp }}/data-quality-agent-tests
       - if: always()

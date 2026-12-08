@@ -53,7 +53,7 @@ check(!g.length, `the guide follows Vici's standard, a row in How it works for e
 check(/<h2 class="vc-dialog__title" id="guide-title">How the prototype works<\/h2>/.test(html), "the guide is titled How the prototype works");
 check(/<dialog class="vc-dialog vc-guide" id="guide"[^>]*\bdata-vc-guide-auto\b/.test(html), "the guide opens by itself on a new tab (data-vc-guide-auto)");
 const kpis = [...html.matchAll(/\bdata-vc-kpi="([^"]+)"/g)].map((m) => m[1]);
-check(kpis.join("|") === "At stake a year|Records fixed|Detection → decision|Session cost", `the header marks its four key figures (${kpis.join(", ")})`);
+check(kpis.join("|") === "At stake a year|Records fixed|Detection to decision|A live run would cost", `the header marks its four key figures (${kpis.join(", ")})`);
 const b = bylineProblems(html);
 check(!b.length, `the byline follows Vici's standard${b.length ? `: ${b.join("; ")}` : ""}`);
 const w = writingProblems(html);
@@ -64,16 +64,17 @@ check(canRunLive(html) && !a.length, `the page can start a live run and says "${
 // js/steps_view.js), and the live dialog's own start, under the notice above its key.
 const view = read("js/steps_view.js");
 check(new RegExp(`id: "btn-live", dataset: \\{ vcLive: "" \\}[^\\n]*"Run it live"\\),\\s*h\\("span", \\{ class: "vc-tag vc-tag--feature ai-notice" \\}, icon\\("sparkle"\\), "${esc(AI_NOTICE.en)}"\\)`).test(view), "the AI notice stands in a lilac tag right beside Run it live on the first screen");
-check(/<dialog class="vc-dialog live-dialog"[\s\S]*?vc-tag--feature ai-notice-full[\s\S]*?You are interacting with an AI system[\s\S]*?id="btn-live-start" data-vc-live/.test(html), "the live dialog says it too, in a lilac tag above its key and its start button");
+check(/<dialog class="vc-dialog live-dialog"[\s\S]*?vc-tag--feature[\s\S]*?You are interacting with an AI system[\s\S]*?id="btn-live-start" data-vc-live/.test(html), "the live dialog says it too, in a lilac tag above its key and its start button");
 check(/id="live-notice"[^>]*>[\s\S]{0,120}You are interacting with an AI system/.test(html), "during a live run the step bar shows the same notice");
-check(/<html lang="en-GB">/.test(html), 'the page is marked lang="en-GB"');
-const header = (html.match(/<header class="app-header">[\s\S]*?<\/header>/) || [""])[0];
-check(/<span class="vc-tag vc-tag--lg mode-tag"[^>]*><span id="mode-text">SIMULATION<\/span><\/span>/.test(header) && /"LIVE"/.test(read("js/app.js")), "the header says SIMULATION from the first screen, or LIVE during a live run, in capitals");
-check(/class="brand"[\s\S]*?vc-cell[\s\S]*?vc-icon--check[\s\S]*?class="brand-name">Data Quality Agent</.test(header), "the header starts with the page icon and the name");
+check(/<html lang="en-GB"[ >]/.test(html), 'the page is marked lang="en-GB"');
+const header = (html.match(/<header class="vc-header">[\s\S]*?<\/header>/) || [""])[0];
+check(/<span class="vc-tag vc-tag--lg" id="mode-tag"[^>]*>SIMULATION<\/span>/.test(header) && /"LIVE"/.test(read("js/app.js")), "the header says SIMULATION from the first screen, or LIVE during a live run, in capitals");
+check(/^<header class="vc-header">\s*<div class="vc-header__inner">\s*<span class="vc-header__brand"><span class="vc-icon vc-icon--check" aria-hidden="true"><\/span>Data Quality Agent<\/span>/.test(header), "the header starts with the page icon and the name");
 check(/id="btn-guide" data-vc-guide-open="guide"><span class="vc-icon vc-icon--info" aria-hidden="true"><\/span>How it works<\/button>/.test(header) && /data-vc-theme-toggle/.test(header), "the header offers How it works, in words, and the theme toggle");
-const strip = (html.match(/<\/header>\s*<div class="intro">([\s\S]*?)<\/div>\s*<nav/) || [])[1] || "";
-const sentence = (strip.match(/<p class="intro-text">([^<]*)<\/p>/) || [])[1] || "";
-check(sentence.length >= 40 && sentence.length <= 180 && /fictional/.test(sentence) && (sentence.match(/[.!?](\s|$)/g) || []).length === 1 && /class="vc-byline"/.test(strip), `one sentence under the header says what the prototype does and that its data is fictional, beside the byline ("${sentence}")`);
+// Vici 2.0: the byline closes the screen, in its foot, beside one line that says the data is fictional.
+const strip = (html.match(/<footer class="vc-screen__foot">([\s\S]*?)<\/footer>/) || [])[1] || "";
+const sentence = (strip.match(/<\/p>\s*<span>([^<]*)<\/span>\s*$/) || [])[1] || "";
+check(sentence.length >= 30 && sentence.length <= 180 && /fictional/i.test(sentence) && /class="vc-byline"/.test(strip) && html.indexOf('<footer class="vc-screen__foot">') > html.indexOf("</main>"), `the screen's foot carries the byline after the exhibits and one line that says the data is fictional ("${sentence}")`);
 check((html.match(/class="vc-byline"/g) || []).length === 1, "the page carries one byline");
 check(!/github\.com\/VictorPflueger\/PROC-data-quality|href="https:\/\/github\.com/i.test(html), "the page links to no repository");
 

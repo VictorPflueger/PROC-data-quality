@@ -39,7 +39,7 @@ export function openLiveDialog({ modelId }) {
       if (framed || start.disabled) return;
       const raw = input.value.trim() || getKey() || "";
       if (!raw) { say("Paste your Anthropic API key. It starts with sk-ant-.", "error"); input.focus(); return; }
-      if (!looksLikeKey(raw)) { say("That does not look like an Anthropic API key. It starts with sk-ant-.", "error"); input.focus(); return; }
+      if (!looksLikeKey(raw)) { say(raw.startsWith("sk-ant-") ? "That key looks too short or incomplete. Copy the whole key from the Anthropic Console." : "That does not look like an Anthropic API key. It starts with sk-ant-.", "error"); input.focus(); return; }
       start.disabled = true;
       say("Checking the key with Anthropic. This call is free.");
       const r = await checkKey(raw);
@@ -50,7 +50,7 @@ export function openLiveDialog({ modelId }) {
         dlg.close("live");
         return;
       }
-      if (r.status === 0) say(`Could not reach api.anthropic.com (${r.error?.message || "network"}). Check the network, or use the simulation.`, "error");
+      if (r.status === 0) say("Could not reach api.anthropic.com from this browser. A firewall or network setting may block it. Try another network, or use the simulation.", "error");
       else if (r.status === 401) { forgetKey(); showCurrent(); say("Anthropic rejected this key (401). Check that it is active and copied completely.", "error"); }
       else say(`Anthropic answered ${r.status}: ${r.error?.message || r.error?.type || "error"}.`, "error");
     }

@@ -1,33 +1,33 @@
 # Vici, copied into this prototype
 
 These files come unchanged from Vici, Victor Pflüger's design system
-(<https://victorpflueger.github.io/ViciDesign/index.html>): version **v1.0.0** as it stands on main at commit **`d0203e3`**
-(22 November 2026). That main already carries much of Vici 2.0: the How it works guide (`vc-guide`), the
-2.0 byline, the key-figure rules (answer first, `vc-stat__was`), Presenting step by step with Play, Your turn,
-`vc-attention` and `--vc-step-fill`, the AI notice and the prototype brief this prototype follows. The
-version number stays 1.0.0 until 2.0 is released. The prototype loads these files from here rather than
-from a CDN, so every page is served from this site alone.
+(<https://victorpflueger.github.io/ViciDesign/index.html>): version **v2.0.0** as it stands on main at commit **`bc5a0e6c168528a2f8efdf2c28bbffa9fde5f235`**
+(7 December 2026). The release is not tagged yet, so this one commit of main is the pin for every prototype rebuilt
+on Vici 2.0. The prototype loads these files from here rather than from a CDN, so every page is served from this
+site alone.
 
 | File here | What it is |
 |---|---|
-| `dist/vici.min.css` | Vici's stylesheet: tokens, light and dark theme, components, icons |
-| `dist/vici.js` | Vici's small script: theme toggle, tooltips, the How it works guide and the behaviours of its components |
-| `dist/tokens.json` | Vici's token values, light and dark, for scripts and tests (the colour checks read it) |
-| `assets/fonts/*.woff2` | Bricolage Grotesque, Inter, JetBrains Mono and Vici Mask, as the stylesheet expects them |
-| `assets/fonts/OFL-*.txt` | The SIL Open Font License of each font family |
-| `assets/marks/linkedin.png` | LinkedIn's [in] logo, as LinkedIn publishes it |
-| `assets/marks/README.md` | Where the marks come from and how they may be used (it also names marks this copy leaves out) |
-| `assets/brand/portrait-96.jpg` | Victor's portrait, 96 × 96 px, for the byline |
+| `dist/*` | Vici's `dist/` folder: the stylesheet (`vici.css`, `vici.min.css`), its tokens (`vici-tokens.css`, `tokens.json`), the icon sprite, the theme script and `vici.js` with the How it works guide and the behaviours of its components |
+| `assets/fonts/*` | Source Sans 3, Source Serif 4 and Source Code Pro, as the stylesheet expects them, with the SIL Open Font License of each family |
+| `assets/brand/*` | Victor's portrait for the byline |
+| `assets/brand/icons/*` | The brand's favicons, app icons, lockup images, web manifest and where they come from |
+| `assets/logo/*` | Vici's logo files at the top of the folder |
+| `assets/logo/vertex/*` | The vertex logo, its lockups and small sizes |
+| `assets/logo/monogram/*` | The monogram |
+| `assets/logo/wordmark/*` | The wordmark |
+| `assets/logo/archive/*/*` | Earlier logos (facet, honeycomb, vertex-hex), kept by Vici as an archive and unused here |
+| `assets/marks/*` | LinkedIn's and GitHub's marks, as their owners publish them, and where they come from |
+| `assets/docs/*` | The scripts and styles of Vici's own documentation pages, copied with `assets/` and unused here |
 | `LICENSE` | Vici's licence |
 
 Keep the folder structure: the stylesheet finds the fonts at `../assets/fonts/`. Never edit these
-files; a fix belongs in Vici, and comes here with its next release. `tests/vici.mjs` compares every
-file with ViciDesign at the commit above.
+files; a fix belongs in Vici, and comes here with its next release. `tests/vici.mjs` and `tests/vici-files.mjs`
+compare every file with ViciDesign at the commit above.
 
-**Licence.** `LICENSE` covers all of it: Vici's code and its Vici Mask font are MIT-licensed;
-Bricolage Grotesque, Inter and JetBrains Mono are under the SIL Open Font License; Victor Pflüger's
-name, portrait and logo are reserved for his own use; LinkedIn's logo belongs to LinkedIn.
+**Licence.** `LICENSE` covers all of it: Vici's code is MIT-licensed; the fonts are under the SIL Open Font
+License; Victor Pflüger's name, portrait and logo are reserved for his own use; LinkedIn's and GitHub's marks
+belong to their owners.
 
-**Updating.** Copy the same files from ViciDesign's main (from its `dist/` and `assets/` folders, and
-`LICENSE`) over these, change the commit above and in the GitHub Actions workflow, then run the tests and
-look at the page in light and dark: a new release may rename a class or change a token.
+**Updating.** Copy `dist/` and `assets/` from ViciDesign at the new release, and `LICENSE`, over these, change
+the commit above and in the GitHub Actions workflow, then run the tests and look at the page in light and dark.

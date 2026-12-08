@@ -835,6 +835,8 @@ export function createToolbox(ctx) {
       emit("kpi_update", { stage: "projected", closure_rate: res.measured_closure_rate, projected_closure_rate: projected, path: id });
       emit("board_update", { approved: { path: id, exceptions: covered } });
       onPhase("executing");
+      // The person's own words (the reason for accepting the risk) are quoted, not figures to audit.
+      run.personNote = String(ev.payload.note || "").slice(0, 300).trim();
       const kinds = KINDS_BY_PATH[id];
       const people = id === "B" || id === "D" ? res.case.routed_to : [];
       return {
@@ -896,7 +898,8 @@ export function createToolbox(ctx) {
     if (!subject || !body) return { error: "subject and body are required." };
     const honest = honestyCheck(`${subject}\n${body}`, "draft", "ui_draft_action");
     if (honest) return honest;
-    const audit = figureCheck(`${subject}\n${body}`, "draft", "ui_draft_action", run.options.fixPathsId);
+    const quoted = run.personNote ? (t) => t.split(run.personNote).join("") : (t) => t;
+    const audit = figureCheck(quoted(`${subject}\n${body}`), "draft", "ui_draft_action", run.options.fixPathsId);
     if (audit.reject) return audit.reject;
     counters.act += 1;
     const actionId = `act-${counters.act}`;
@@ -970,7 +973,7 @@ export function createToolbox(ctx) {
     if (markdown.length < 40) return { error: "The report is empty. Write a short Markdown report." };
     const honest = honestyCheck(markdown, "report", "ui_final_report");
     if (honest) return honest;
-    const audit = figureCheck(markdown, "report", "ui_final_report");
+    const audit = figureCheck(run.personNote ? markdown.split(run.personNote).join("") : markdown, "report", "ui_final_report");
     if (audit.reject) return audit.reject;
     if (audit.flag) markdown += `\n\n*Unchecked figures (no tool returned them): ${audit.flag.join(", ")}.*`;
     const footer = ctx.mode === "simulation"

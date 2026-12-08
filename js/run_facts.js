@@ -44,7 +44,7 @@ export function describeRunFacts(f) {
     f.revisions ? `${int(f.hypotheses)} hypothesis, ${int(f.revisions)} revised` : null,
     f.guardrail_refusals ? `${int(f.guardrail_refusals)} guardrail refusal${f.guardrail_refusals === 1 ? "" : "s"}` : null,
     f.decision ? `decision: ${f.decision}` : null,
-    f.drafts ? `${int(f.drafts_approved)} of ${int(f.drafts)} drafts approved` : null,
+    f.drafts ? f.drafts === 1 ? `${int(f.drafts_approved)} of 1 draft approved` : `${int(f.drafts_approved)} of ${int(f.drafts)} drafts approved` : null,
     f.mode === "live" ? `${int(f.model_calls)} model calls, ${euroCents(f.cost_eur)}` : "no model calls, no cost"
   ];
   return parts.filter(Boolean).join(" · ");

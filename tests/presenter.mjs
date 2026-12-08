@@ -1,20 +1,20 @@
 // The presenter's page in a browser, against the engine's own figures (worked out in Node through the
 // same tools and scripts, tests/lib/expected.mjs), so no expected number is typed here.
-//   steps    the tip and the five steps by click, the arrow keys, Back and Next and ?step=; each step
-//            shows at once after Start (under 1.5 s); ?step=4 waits for the decision; ?step=5 for the
-//            drafts; ?case= opens another case; each step ends with a Next button that names where it
-//            leads; where the person must act, a Your turn callout says what to do and the action
-//            carries Vici's vc-attention; a paused step's Next gets it after six idle seconds (still,
-//            with reduced motion)
-//   play     Start plays the case: each step fills and says when it moves on, Play goes on by itself,
-//            stops where the person acts and reads on after; an open dialog holds it; Space and a
-//            chosen step pause it; it ends on Replay, and Replay plays the case again
-//   kpis     four key figures in the header, top right; before anything runs they answer: the stake a
-//            year, the records, the clock with the oldest wait and the session-cost estimate, all the
-//            engine's; after the decision the stake is struck through for what is left and Records
-//            fixed for the engine's count, the clock stops, and Session cost equals the estimate of the
-//            same run in Node
-//   cases    each of the six cases runs along its recommended path to "Done. Nothing was sent.", with
+//   steps    the tip and the five steps by click, the arrow keys, the stepper in the band and ?step=; each
+//            step shows at once after Start (under 1.5 s); ?step=4 waits for the decision; ?step=5 for
+//            the drafts; ?case= opens another case; the bar under the exhibits ("Your turn") ends each
+//            step with one main action that names where it leads; where the person must act, it says what
+//            to do; the bar's main action carries Vici's vc-attention after six idle seconds, still with
+//            reduced motion, and a key calms it again
+//   advance  nothing moves on by itself (Vici 2.0): the first screen and every step wait 30 idle seconds
+//            and more without moving, an open dialog or Space changes nothing, Next moves one step, the
+//            decision and the drafts wait for the person, and Start again opens the run again
+//   kpis     four key figures top right, beside the claim; before anything runs they answer: the stake a
+//            year, the records, the clock with the oldest wait and what a live run would cost (this
+//            replay: €0), all the engine's; after the decision the stake is struck through for what is
+//            left and Records fixed for the engine's count, the clock stops, and the cost of a live run
+//            equals the estimate of the same run in Node
+//   cases    each of the six cases runs along its recommended path to "Done: … Nothing was sent", with
 //            the engine's figures in Records fixed and At stake a year
 //   paths    a rejection then another path; the accepted risk with its reason; every path rejected;
 //            the review of AI-suggested values (Confirm waits for every line)
@@ -27,15 +27,15 @@
 //            closes it; Vici's check-guide-render.mjs passes against the page over http
 //   layout   every step of the default case at 1920 × 1080 and 1280 × 720, light and dark: no page
 //            scrolling, the step's main action in view and not covered, the key figures' text uncut,
-//            and at 1920 × 1080 no panel that needs scrolling
-// Usage: node tests/presenter.mjs [steps play kpis cases paths lean guide layout] [--require-vici]
+//            the agent's panel whole, and at 1920 × 1080 no panel that needs scrolling
+// Usage: node tests/presenter.mjs [steps advance kpis cases paths lean guide layout] [--require-vici]
 import { spawn } from "node:child_process";
 import path from "node:path";
 import { APP_ROOT, launchBrowser, serveStatic, outDir, NETWORK_NOISE, ONLY, REQUIRE_VICI, viciDir } from "./lib/harness.mjs";
 import { expectedRun, approvedFigures } from "./lib/expected.mjs";
 import { loadData } from "./lib/turns.mjs";
 
-const CASES = ["steps", "play", "kpis", "cases", "paths", "lean", "guide", "layout"];
+const CASES = ["steps", "advance", "kpis", "cases", "paths", "lean", "guide", "layout", "print"];
 const chosen = ONLY.length ? CASES.filter((c) => ONLY.includes(c)) : CASES;
 const OUT = await outDir("presenter");
 const data = await loadData();
@@ -72,12 +72,18 @@ const open = async (page, query = "", { guide = false } = {}) => {
   // The loading screen fades out and then leaves the page: wait until it has gone.
   await page.waitForFunction(() => !document.getElementById("boot"), null, { timeout: 5000 });
 };
-const title = (page) => page.locator("#step-title").textContent().then((t) => t.trim());
-const stepOn = (page) => page.$eval('.stepbar .vc-step__button[aria-current="step"]', (b) => Number(b.dataset.step));
-/** A key figure as it reads: its value, the old value struck through beside it (Vici's vc-stat__was), its unit, note and state. */
+// Vici 2.0's screen: the claim (h1#claim) with its figure, the stepper in the band (#steps), the exhibits
+// (#stage) and the bar under them (#turn: its ask and actions).
+const title = (page) => page.locator("#claim").textContent().then((t) => t.trim());
+const CUR = '#steps .vc-step__button[aria-current="step"]';
+const STEP = (n) => `#steps .vc-step__button[data-step="${n}"]`;
+const stepOn = (page) => page.$eval(CUR, (b) => Number(b.dataset.step));
+/** A key figure as Vici 2.0 draws it: the number, the old value struck through before it (vc-stat__was), its unit, note and state. */
 const kpi = (page, id) => page.$eval(`#kpi-${id}`, (e) => {
-  const was = e.querySelector(".kpi-was");
-  return { was: was && !was.hidden ? was.textContent.trim() : "", value: e.querySelector(".kpi-value").textContent.trim(), unit: e.querySelector(".kpi-unit").textContent.trim(), note: e.querySelector(".kpi-note").textContent.trim(), state: e.dataset.state };
+  const was = e.querySelector(".vc-stat__was");
+  const box = e.querySelector(".vc-stat__value").cloneNode(true);
+  for (const x of box.querySelectorAll(".vc-stat__was, .vc-stat__unit, .vc-visually-hidden")) x.remove();
+  return { was: was && !was.hidden ? was.firstChild?.textContent.trim() || "" : "", value: box.textContent.trim(), unit: e.querySelector(".vc-stat__unit").textContent.trim(), note: e.querySelector(".vc-stat__note").textContent.trim(), state: e.dataset.state, label: e.querySelector(".vc-stat__label").textContent.trim() };
 });
 /** At stake a year once a path is approved: the engine's yearly stake, what the path avoids of it, what is left. */
 function stakeAfter(exp, f) {
@@ -91,31 +97,31 @@ function stakeTile(exp, f) {
   const now = Number(f?.avoided_now_eur) || 0;
   if (avoided > 0) return { was: euro(atStake), value: euro(left), note: left > 0 ? `path ${f.id} avoids ${euro(avoided)}` : `avoided by path ${f.id}`, state: "gain" };
   if (atStake > 0) return { was: "", value: euro(atStake), note: now > 0 ? `goes on; ${euro(now)} avoided at once` : "goes on with this path", state: "risk" };
-  return { was: "", value: euro(0), note: now > 0 ? `${euro(now)} avoided at once` : "no interest cost in this case", state: now > 0 ? "gain" : "idle" };
+  return { was: "", value: euro(0), note: now > 0 ? `${euro(now)} avoided at once` : "no financing cost in this case", state: now > 0 ? "gain" : "idle" };
 }
 const sameTile = (got, want) => ["was", "value", "note", "state"].every((k) => got[k] === want[k]);
 /** Two animation frames: what the page draws after a click has been drawn. */
 const settle = (page) => page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r))));
-/** Play's button, the step on screen, how far it is read, the words beside its action and what carries vc-attention. */
+/** The step on screen, the bar's ask and actions, what carries vc-attention, and the address. */
 const shown = (page) => page.evaluate(() => {
-  const cur = document.querySelector('.stepbar .vc-step__button[aria-current="step"]');
-  const turn = document.querySelector("#stage .turn");
-  const marked = [...document.querySelectorAll("#stage .vc-attention")];
-  const cta = document.getElementById("btn-cta");
+  const cur = document.querySelector('#steps .vc-step__button[aria-current="step"]');
+  const marked = [...document.querySelectorAll(".vc-attention")];
+  const main = document.querySelector("#turn-actions [data-dq-next]");
   return {
     step: cur ? Number(cur.dataset.step) : null,
-    play: document.getElementById("play-text").textContent.trim(),
-    fill: Number(cur?.closest(".vc-step")?.style.getPropertyValue("--vc-step-fill") || 0),
-    bar: cta ? Number(cta.style.getPropertyValue("--fill") || 0) : null,
-    foot: document.getElementById("foot-note")?.textContent.trim() ?? null,
-    turn: turn ? turn.innerText.replace(/\s+/g, " ").trim() : null,
-    marked: marked.length, markedText: marked[0]?.textContent.trim() || "",
-    markedRecommended: !!marked[0]?.closest('.opt[data-recommended="true"]'),
-    cta: cta ? cta.textContent.trim() : null
+    ask: document.getElementById("turn-ask").textContent.trim(),
+    actions: [...document.querySelectorAll("#turn-actions button")].map((b) => b.textContent.trim()),
+    main: main ? main.textContent.trim() : null,
+    marked: marked.length, markedId: marked[0]?.id || "",
+    play: !!document.getElementById("btn-play"),
+    address: new URL(location.href).searchParams.get("step")
   };
 });
-/** Waits until the page shows step n, up to a time (Play's longest step is 14 s). */
-const reach = (page, n, ms = 16000) => page.waitForFunction((k) => document.querySelector('.stepbar .vc-step__button[aria-current="step"]')?.dataset.step === String(k), n, { timeout: ms }).then(() => true, () => false);
+/** The person's turn in the band: the steps whose hint says it is theirs. */
+const yours = (page) => page.$$eval("#steps .vc-step", (els) => els.filter((e) => e.dataset.turn === "yours").map((e) => e.dataset.step));
+const reach = (page, n, ms = 16000) => page.waitForFunction((k) => document.querySelector('#steps .vc-step__button[aria-current="step"]')?.dataset.step === String(k), n, { timeout: ms }).then(() => true, () => false);
+const REC = 'th[data-recommended="true"]';
+const DONE = /^Done: (one draft|.+ drafts) approved\. Nothing was sent$/;
 /** A child process run to its end without blocking this one: { status, stdout, stderr }. */
 function runChild(cmd, args, opts, limit) {
   return new Promise((resolve) => {
@@ -129,23 +135,22 @@ function runChild(cmd, args, opts, limit) {
 }
 async function approveDrafts(page) {
   for (let i = 0; i < 12; i += 1) {
-    if (await page.locator(".report").count()) return;
-    const pending = page.locator('.draft[data-status="pending"] [data-action="approve"]');
-    if (await pending.count()) await pending.first().click();
+    if (await page.locator("#dq-report").count()) return;
+    if (await page.locator("#btn-approve-draft").count()) await page.click("#btn-approve-draft");
     await page.waitForTimeout(120);
   }
-  await page.waitForSelector(".report", { timeout: 15000 });
+  await page.waitForSelector("#dq-report", { timeout: 15000 });
 }
 async function goStep(page, n) {
-  await page.click(`.stepbar .vc-step__button[data-step="${n}"]`);
-  await page.waitForFunction((k) => document.querySelector('.stepbar .vc-step__button[aria-current="step"]')?.dataset.step === String(k), n, { timeout: 10000 });
+  await page.click(STEP(n));
+  await page.waitForFunction((k) => document.querySelector('#steps .vc-step__button[aria-current="step"]')?.dataset.step === String(k), n, { timeout: 10000 });
 }
 async function confirmReviewIfAny(page) {
   await goStep(page, 2);
   if (await page.locator(".review-table").count()) {
     await page.click("#btn-review-all");
     await page.click("#btn-review-confirm");
-    await page.waitForSelector(".case-card", { timeout: 15000 });
+    await page.waitForSelector(".case-rows", { timeout: 15000 });
   }
 }
 
@@ -169,31 +174,34 @@ await runCase("steps", async (c) => {
   ok(c, "opens on the tip", (await stepOn(page)) === 0 && (await page.locator("#btn-start").count()) === 1);
   const t0 = Date.now();
   await page.keyboard.press("ArrowRight");
-  await page.waitForFunction(() => /flag/.test(document.getElementById("step-title")?.textContent || ""), null, { timeout: 5000 });
+  await page.waitForFunction(() => /flag/.test(document.getElementById("claim")?.textContent || ""), null, { timeout: 5000 });
   const ms = Date.now() - t0;
   ok(c, "Spot shows at once after the arrow key", ms < 1500 && (await stepOn(page)) === 1, `${ms} ms`);
   const t1 = await title(page);
   const sf = scanFacts(data.WORLD, exp.scan);
   const fired = [...sf.byRule.values()].filter((v) => v > 0).length;
-  ok(c, "Spot names how many rules flag how many records, as the scan found", t1.startsWith(`${WORDS[fired]} ${fired === 1 ? "rule flags" : "rules flag"} ${int(sf.n)} `), t1);
+  ok(c, "Spot's claim names how many rules flag how many records, as the scan found", t1.startsWith(`${WORDS[fired]} ${fired === 1 ? "rule flags" : "rules flag"} ${int(sf.n)} `), t1);
+  ok(c, "the claim's figure is under Vici's highlighter", (await page.$eval("#claim mark", (m) => m.textContent)).includes(int(sf.n)));
   await page.keyboard.press("ArrowRight");
-  ok(c, "Check shows the case", (await title(page)) === plainText(data.WORLD, exp.alert.title) && (await page.locator(".case-card").count()) === 1, await title(page));
-  await page.click("#btn-next");
-  ok(c, "Next shows Calculate with last year's cost", (await stepOn(page)) === 3 && (await title(page)) === `Paying early cost ${euro(exp.fixPaths.case.E)} last year`, await title(page));
+  const caseTitle = plainText(data.WORLD, exp.alert.title);
+  ok(c, "Check shows the case", (await title(page)).startsWith(caseTitle) && (await page.locator(".case-rows").count()) === 1, await title(page));
+  await page.click("#btn-cta");
+  ok(c, "Next shows Calculate with the case's financing cost", (await stepOn(page)) === 3 && (await title(page)) === `Paying early costs ${euro(exp.fixPaths.case.E)} on these records`, await title(page));
   await page.keyboard.press("ArrowRight");
-  ok(c, "Propose waits for the decision", (await stepOn(page)) === 4 && (await page.locator('.opt[data-recommended="true"] [data-action="approve"]:not([disabled])').count()) === 1);
+  ok(c, "Propose waits for the decision", (await stepOn(page)) === 4 && (await page.locator(`${REC} [data-action="approve"]:not([disabled])`).count()) === 1);
   await page.keyboard.press("ArrowRight");
-  ok(c, "the arrow cannot pass an open decision", (await stepOn(page)) === 4 && (await page.isDisabled("#btn-next")));
-  ok(c, "the step bar marks your decision", (await page.$eval('.vc-step[data-step="propose"]', (e) => e.dataset.turn)) === "yours");
+  ok(c, "the arrow cannot pass an open decision", (await stepOn(page)) === 4 && (await page.locator("#btn-cta").count()) === 0 && (await page.locator(STEP(5)).isDisabled()));
+  ok(c, "the band marks your decision, for a screen reader too", (await page.$eval('.vc-step[data-step="propose"]', (e) => e.dataset.turn)) === "yours" && /Your decision/.test(await page.locator('.vc-step[data-step="propose"] .vc-step__button').textContent()));
   await page.keyboard.press("ArrowLeft");
   ok(c, "the left arrow goes back", (await stepOn(page)) === 3);
-  await page.click("#btn-back");
+  await page.keyboard.press("PageUp");
+  ok(c, "a clicker's PageUp goes back too", (await stepOn(page)) === 2);
   await goStep(page, 1);
-  ok(c, "a click on a step goes there, and the address says so", (await stepOn(page)) === 1 && new URL(page.url()).searchParams.get("step") === "1" && new URL(page.url()).searchParams.get("case") === slug(LEAD));
+  ok(c, "a click on a step in the band goes there, and the address says so", (await stepOn(page)) === 1 && new URL(page.url()).searchParams.get("step") === "1" && new URL(page.url()).searchParams.get("case") === slug(LEAD));
   await goStep(page, 4);
-  await page.click('.opt[data-recommended="true"] [data-action="approve"]');
-  await page.waitForFunction(() => !document.getElementById("btn-next").disabled, null, { timeout: 5000 });
-  await page.keyboard.press("ArrowRight");
+  await page.click(`${REC} [data-action="approve"]`);
+  await page.waitForSelector("#btn-cta", { timeout: 5000 });
+  await page.keyboard.press("PageDown");
   ok(c, "after the decision the drafts wait in Prepare", (await stepOn(page)) === 5 && (await page.locator('.draft[data-status="pending"]').count()) === exp.drafts.length);
   for (const e of errors) c[`page error ${e.slice(0, 40)}`] = `FAIL: ${e}`;
   await context.close();
@@ -201,7 +209,7 @@ await runCase("steps", async (c) => {
   // Deep links.
   const d4 = await newPage();
   await open(d4.page, `?case=${slug(LEAD)}&step=4`);
-  await d4.page.waitForSelector('.opt[data-recommended="true"] [data-action="approve"]:not([disabled])', { timeout: 10000 });
+  await d4.page.waitForSelector(`${REC} [data-action="approve"]:not([disabled])`, { timeout: 10000 });
   ok(c, "?step=4 opens on the decision", (await stepOn(d4.page)) === 4);
   await d4.context.close();
   const d5 = await newPage();
@@ -211,19 +219,19 @@ await runCase("steps", async (c) => {
   await d5.context.close();
   const d3 = await newPage();
   await open(d3.page, "?case=punchout&step=3");
-  await d3.page.waitForFunction(() => document.querySelector('.stepbar .vc-step__button[aria-current="step"]')?.dataset.step === "3", null, { timeout: 10000 });
+  await d3.page.waitForFunction(() => document.querySelector('#steps .vc-step__button[aria-current="step"]')?.dataset.step === "3", null, { timeout: 10000 });
   const p = await expectedRun("SC-PUNCHOUT");
   const gains = p.options.nothing.figures.gains_per_year;
   ok(c, "?case=punchout&step=3 opens that case on Calculate", (await title(d3.page)) === `About ${int(gains)} more exceptions a year if nothing changes`, await title(d3.page));
-  await d3.page.click('.stepbar .vc-step__button[data-step="0"]');
+  await d3.page.click(STEP(0));
   ok(c, "the case menu shows the case of the address", (await d3.page.$eval("#case-select", (s) => s.value)) === "SC-PUNCHOUT");
   await d3.context.close();
 
-  // By keyboard alone: Tab to Start and Enter, the arrow keys to the decision, Tab to the recommended
-  // Approve and Enter; the focused control shows a focus ring.
+  // By keyboard alone: Tab to Start and Enter, the arrow keys to the decision, Tab to the bar's
+  // Approve path and Enter; the focused control shows a focus ring.
   const kb = await newPage();
   await open(kb.page);
-  const tabTo = async (selector, max = 40) => {
+  const tabTo = async (selector, max = 60) => {
     for (let i = 1; i <= max; i += 1) {
       await kb.page.keyboard.press("Tab");
       if (await kb.page.evaluate((sel) => document.activeElement?.matches(sel), selector)) return i;
@@ -234,143 +242,114 @@ await runCase("steps", async (c) => {
   const toStart = await tabTo("#btn-start");
   ok(c, "Tab reaches Start, with a focus ring", toStart !== null && (await ring()), `${toStart} Tabs`);
   await kb.page.keyboard.press("Enter");
-  await kb.page.waitForFunction(() => document.querySelector('.stepbar .vc-step__button[aria-current="step"]')?.dataset.step === "1", null, { timeout: 5000 });
+  await kb.page.waitForFunction(() => document.querySelector('#steps .vc-step__button[aria-current="step"]')?.dataset.step === "1", null, { timeout: 5000 });
   for (let i = 0; i < 3; i += 1) await kb.page.keyboard.press("ArrowRight");
-  const toApprove = await tabTo('.opt[data-recommended="true"] [data-action="approve"]');
-  ok(c, "on the decision, Tab reaches the recommended Approve, with a focus ring", toApprove !== null && (await ring()), `${toApprove} Tabs`);
+  const toApprove = await tabTo("#btn-decide");
+  ok(c, "on the decision, Tab reaches Approve path X in the bar, with a focus ring", toApprove !== null && (await ring()), `${toApprove} Tabs`);
   await kb.page.keyboard.press("Enter");
-  await kb.page.waitForSelector('.opt[data-recommended="true"][data-status="approved"]', { timeout: 5000 }).catch(() => {});
-  ok(c, "Enter approves it", (await kb.page.locator('.opt[data-recommended="true"][data-status="approved"]').count()) === 1);
+  await kb.page.waitForSelector(`${REC}[data-status="approved"]`, { timeout: 5000 }).catch(() => {});
+  ok(c, "Enter approves the recommended path", (await kb.page.locator(`${REC}[data-status="approved"]`).count()) === 1);
   c["keyboard: Tabs to Start, Tabs to Approve"] = `${toStart}, ${toApprove}`;
   await kb.context.close();
 
-  // What to do next: each step names it where the reading ends, and the person's turn says so.
+  // What to do next: the bar under the exhibits names it, with one main action, and says when it is your turn.
   const nx = await newPage();
   await open(nx.page);
+  ok(c, "the first screen's bar asks for Start, its one main action", ((s) => s.main === "Start the agent" && /Hand the agent this tip/.test(s.ask))(await shown(nx.page)), JSON.stringify(await shown(nx.page)));
+  ok(c, "the bar is a region named Your turn", (await nx.page.$eval("#turn", (e) => `${e.getAttribute("role")}|${e.getAttribute("aria-label")}`)) === "region|Your turn");
   await nx.page.click("#btn-start");
   const cta = () => nx.page.$eval("#btn-cta", (b) => { const r = b.getBoundingClientRect(); return { text: b.textContent.trim(), primary: !b.classList.contains("vc-button--secondary"), inView: r.top >= 0 && r.bottom <= innerHeight && r.width > 0 }; }).catch(() => null);
-  const steps = [];
   for (const [n, label] of [[1, "Next: find the cause"], [2, "Next: what it costs"], [3, "Next: your decision"]]) {
     const b = await cta();
-    steps.push(`${n}: ${b ? b.text : "none"}`);
-    ok(c, `step ${n} ends with "${label}", in view`, b && b.text === label && b.primary && b.inView, JSON.stringify(b));
+    ok(c, `step ${n} ends with "${label}", the bar's main action, in view`, b && b.text === label && b.primary && b.inView, JSON.stringify(b));
     await nx.page.click("#btn-cta");
-    await nx.page.waitForFunction((k) => document.querySelector('.stepbar .vc-step__button[aria-current="step"]')?.dataset.step === String(k), n + 1, { timeout: 5000 });
+    await nx.page.waitForFunction((k) => document.querySelector('#steps .vc-step__button[aria-current="step"]')?.dataset.step === String(k), n + 1, { timeout: 5000 });
   }
-  ok(c, "the bar's Next stays secondary", await nx.page.$eval("#btn-next", (b) => b.classList.contains("vc-button--secondary")));
-  const turn4 = await nx.page.locator(".decide-head .turn").textContent().catch(() => "");
-  ok(c, "the decision says it is your turn and what to do", /^Your turn\s*Approve one way to fix it, or accept the risk\.$/.test(turn4.trim()) && (await nx.page.locator("#btn-cta").count()) === 0, turn4);
-  const marked4 = await nx.page.$$eval("#stage .vc-attention", (els) => els.map((b) => ({ text: b.textContent.trim(), rec: !!b.closest('.opt[data-recommended="true"]'), anim: getComputedStyle(b).animationName })));
-  ok(c, "the recommended Approve, and only it, carries Vici's vc-attention", marked4.length === 1 && marked4[0].rec && marked4[0].text === "Approve" && marked4[0].anim === "vc-attention", JSON.stringify(marked4));
-  await nx.page.click('.opt[data-recommended="true"] [data-action="approve"]');
+  const s4 = await shown(nx.page);
+  ok(c, "the decision says what to do, and its main action approves the recommended path", s4.ask === "Approve a fix or accept the risk. Only your decision moves the figures." && s4.main === `Approve path ${exp.options.recommended}` && (await nx.page.locator("#btn-cta").count()) === 0, JSON.stringify(s4));
+  await nx.page.click("#btn-decide");
   const b4 = await nx.page.waitForSelector("#btn-cta", { timeout: 5000 }).then(() => cta());
   ok(c, 'after the decision the step ends with "Next: the drafts", in view', b4 && b4.text === "Next: the drafts" && b4.inView, JSON.stringify(b4));
   await nx.page.click("#btn-cta");
   await nx.page.waitForSelector('.draft[data-status="pending"]', { timeout: 10000 });
-  const turn5 = await nx.page.locator(".decide-head .turn").textContent().catch(() => "");
-  ok(c, "the drafts say it is your turn", /^Your turn\s*Approve or reject each draft/.test(turn5.trim()), turn5);
-  ok(c, "the first draft's Approve carries vc-attention", (await nx.page.$$eval("#stage .vc-attention", (els) => els.map((b) => !!b.closest(".draft") && b.textContent.trim() === "Approve"))).join() === "true");
+  const s5 = await shown(nx.page);
+  ok(c, "the drafts say it is your turn, and the main action approves the next draft", /^Approve or reject each draft/.test(s5.ask) && s5.main === `Approve draft 1 of ${exp.drafts.length}`, JSON.stringify(s5));
   await approveDrafts(nx.page);
-  ok(c, "with the report done, nothing asks for a turn", (await nx.page.locator("#stage .turn, #btn-cta, #stage .vc-attention").count()) === 0);
+  const s6 = await shown(nx.page);
+  ok(c, "with the report done, nothing asks for a turn: the bar offers the report and Start again", !s6.main && !(await yours(nx.page)).length && s6.actions.includes("Start again") && s6.actions.includes("Save as PDF"), JSON.stringify(s6));
   await nx.context.close();
 
-  // Paused on a step, its Next draws the eye after six idle seconds, and a key calms it again.
+  // On a step, the bar's main action draws the eye after six idle seconds, and a key calms it again.
   const idle = await newPage();
   await open(idle.page, `?case=${slug(LEAD)}&step=1`);
   await idle.page.waitForSelector("#btn-cta", { timeout: 10000 });
-  ok(c, "a link to a step opens it paused, with nothing marked yet", (await shown(idle.page)).marked === 0 && (await shown(idle.page)).play === "Play");
+  ok(c, "a link to a step opens it with nothing marked yet", (await shown(idle.page)).marked === 0);
   await idle.page.waitForTimeout(6600);
   const quiet = await idle.page.$eval("#btn-cta", (b) => ({ marked: b.classList.contains("vc-attention"), anim: getComputedStyle(b).animationName }));
-  ok(c, "after six idle seconds the paused step's Next carries vc-attention", quiet.marked && quiet.anim === "vc-attention", JSON.stringify(quiet));
+  ok(c, "after six idle seconds the step's Next carries vc-attention", quiet.marked && quiet.anim === "vc-attention", JSON.stringify(quiet));
+  ok(c, "and only it", (await shown(idle.page)).marked === 1);
   await idle.page.keyboard.press("Shift");
   ok(c, "a key calms it again", !(await idle.page.$eval("#btn-cta", (b) => b.classList.contains("vc-attention"))));
   await idle.context.close();
 
-  // Reduced motion: the key figures change without their flip, and vc-attention is a still ring.
+  // Reduced motion: vc-attention is a still ring, and the key figures change without moving.
   const rm = await newPage({ reducedMotion: "reduce" });
   await open(rm.page, `?case=${slug(LEAD)}&step=4`);
-  await rm.page.waitForSelector('.opt[data-recommended="true"] [data-action="approve"]:not([disabled])', { timeout: 10000 });
-  const still = await rm.page.$eval('.opt[data-recommended="true"] [data-action="approve"]', (b) => ({ marked: b.classList.contains("vc-attention"), ms: parseFloat(getComputedStyle(b).animationDuration) * (getComputedStyle(b).animationDuration.endsWith("ms") ? 1 : 1000), runs: getComputedStyle(b).animationIterationCount, ring: getComputedStyle(b).boxShadow }));
-  ok(c, "with reduced motion vc-attention does not move but still shows a ring", still.marked && still.ms < 1 && still.runs === "1" && still.ring !== "none", JSON.stringify(still));
-  await rm.page.click('.opt[data-recommended="true"] [data-action="approve"]');
+  await rm.page.waitForSelector("#btn-decide:not([disabled])", { timeout: 10000 });
+  await rm.page.waitForTimeout(6600);
+  const still = await rm.page.$eval("#btn-decide", (b) => ({ marked: b.classList.contains("vc-attention"), ms: parseFloat(getComputedStyle(b).animationDuration) * (getComputedStyle(b).animationDuration.endsWith("ms") ? 1 : 1000), runs: getComputedStyle(b).animationIterationCount, ring: getComputedStyle(b).boxShadow, outline: getComputedStyle(b).outlineStyle }));
+  ok(c, "with reduced motion vc-attention does not move but still shows a ring", still.marked && still.ms < 1 && (still.ring !== "none" || still.outline !== "none"), JSON.stringify(still));
+  await rm.page.click("#btn-decide");
   await rm.page.waitForTimeout(200);
-  const anim = await rm.page.$eval("#kpi-cost .kpi-value", (e) => ({ flip: e.classList.contains("flip"), name: getComputedStyle(e).animationName }));
-  ok(c, "with reduced motion the figures change without moving", anim.flip && anim.name === "none", JSON.stringify(anim));
+  const anim = await rm.page.$$eval("#kpi-cost *, #claim *", (els) => els.map((e) => getComputedStyle(e).animationName).filter((n) => n && n !== "none"));
+  ok(c, "with reduced motion the figures change without moving", !anim.length, JSON.stringify(anim));
   await rm.context.close();
 });
 
-// ---- play ---------------------------------------------------------------------------------------------
-await runCase("play", async (c) => {
+// ---- advance ------------------------------------------------------------------------------------------
+// Vici 2.0: no auto-advance anywhere. Play is gone; the page waits on every screen for the person.
+const IDLE_MS = 30000;
+await runCase("advance", async (c) => {
   const { page, context } = await newPage({ width: 1600, height: 900 });
   await open(page);
   let s = await shown(page);
-  ok(c, "the first screen waits for Start: Your turn, Start carries vc-attention, Play's button reads Play", s.step === 0 && s.play === "Play" && /^Your turn /.test(s.turn || "") && s.marked === 1 && s.markedText === "Start the agent", JSON.stringify(s));
-  await page.waitForTimeout(2500);
-  ok(c, "it waits however long it takes", (await shown(page)).step === 0);
+  ok(c, "there is no Play: no Play button, and Space does nothing", !s.play && !(await page.locator("#btn-play, #play-text").count()));
+  ok(c, "the first screen waits for Start: the band says Your turn on it", s.step === 0 && s.main === "Start the agent" && (await yours(page)).join() === "tip", JSON.stringify(s));
+  await page.waitForTimeout(IDLE_MS + 1000);
+  s = await shown(page);
+  ok(c, `after ${IDLE_MS / 1000} idle seconds the first screen is still there, its Start marked`, s.step === 0 && s.markedId === "btn-start", JSON.stringify(s));
   await page.click("#btn-start");
   await settle(page);
   s = await shown(page);
-  ok(c, "Start plays the case from Spot", s.step === 1 && s.play === "Pause", JSON.stringify(s));
-  await page.waitForTimeout(3000);
-  s = await shown(page);
-  ok(c, "while Play reads Spot, the rail to the next step and the bar along Next fill", s.step === 1 && s.fill > 0.1 && s.fill < 0.6 && Math.abs(s.bar - s.fill) < 0.05, JSON.stringify(s));
-  ok(c, "beside Next, the page says when it moves on", /^Plays on in \d{1,2} s$/.test(s.foot || ""), s.foot);
-  // A dialog holds Play: How it works over the page, then closed again.
-  await page.click("#btn-guide");
-  const held = (await shown(page)).fill;
-  await page.waitForTimeout(1500);
-  const after = (await shown(page)).fill;
-  await page.keyboard.press("Escape");
-  await settle(page);
-  ok(c, "an open dialog holds Play", Math.abs(after - held) < 0.02 && (await shown(page)).play === "Pause", `${held} → ${after}`);
-  ok(c, "Play reads Spot and moves on to Check by itself", await reach(page, 2));
-  ok(c, "the address follows Play", new URL(page.url()).searchParams.get("step") === "2", page.url());
-  // Space pauses and plays again (the focus is on no button).
+  ok(c, "Start shows Spot", s.step === 1 && s.address === "1", JSON.stringify(s));
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press(" ");
-  await settle(page);
+  await page.click("#btn-guide");
+  await page.waitForTimeout(IDLE_MS / 2);
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(IDLE_MS / 2 + 1000);
   s = await shown(page);
-  await page.waitForTimeout(1200);
-  const later = await shown(page);
-  ok(c, "Space pauses Play, and the rail stops", s.play === "Play" && Math.abs(later.fill - s.fill) < 0.01 && later.step === 2, `${JSON.stringify(s)} → ${later.fill}`);
-  ok(c, "paused, the words beside Next say the move is yours", s.foot === "Your move", s.foot);
-  await page.keyboard.press(" ");
-  await settle(page);
-  ok(c, "Space plays again", (await shown(page)).play === "Pause");
-  // A step chosen by key pauses Play; the Play button goes on from there.
-  await page.keyboard.press("ArrowRight");
-  await settle(page);
-  s = await shown(page);
-  ok(c, "a step chosen by key pauses Play", s.play === "Play" && s.step === 3, JSON.stringify(s));
-  await page.click("#btn-play");
-  await settle(page);
-  s = await shown(page);
-  ok(c, "Play goes on from the step on screen", s.play === "Pause" && s.step === 3, JSON.stringify(s));
-  // The step's Next goes on at once and keeps Play; at the decision Play waits for the person.
+  ok(c, `Space, an open dialog and ${IDLE_MS / 1000} idle seconds leave Spot where it is`, s.step === 1 && s.address === "1" && s.main === "Next: find the cause", JSON.stringify(s));
   await page.click("#btn-cta");
   await settle(page);
-  s = await shown(page);
-  ok(c, "the step's Next goes on at once and keeps Play going", s.step === 4 && s.play === "Pause", JSON.stringify(s));
-  ok(c, "at the decision: Your turn, the recommended Approve marked, no Next", /^Your turn Approve one way to fix it, or accept the risk\.$/.test(s.turn || "") && s.marked === 1 && s.markedRecommended && s.cta === null, JSON.stringify(s));
-  await page.waitForTimeout(2000);
-  ok(c, "Play waits for the person", (await shown(page)).step === 4);
-  await page.click('.opt[data-recommended="true"] [data-action="approve"]');
-  await page.waitForSelector("#btn-cta", { timeout: 10000 }).catch(() => {});
-  s = await shown(page);
-  ok(c, "after the approval the turn goes and Next comes back", !s.turn && s.cta === "Next: the drafts" && s.step === 4, JSON.stringify(s));
-  ok(c, "Play moves on to the drafts by itself once the decision is read", await reach(page, 5));
-  await page.waitForSelector('.draft[data-status="pending"]', { timeout: 15000 });
-  s = await shown(page);
-  ok(c, "at the drafts: Your turn again, the first draft's Approve marked", /^Your turn Approve or reject each draft/.test(s.turn || "") && s.marked === 1 && s.markedText === "Approve", JSON.stringify(s));
-  await approveDrafts(page);
-  await page.waitForFunction(() => document.getElementById("play-text").textContent.trim() === "Replay", null, { timeout: 5000 }).catch(() => {});
-  s = await shown(page);
-  ok(c, "after the drafts the story ends on Replay, with nothing left to press", s.play === "Replay" && !s.turn && !s.marked && s.cta === null, JSON.stringify(s));
-  await page.click("#btn-play");
+  ok(c, "Next moves one step", (await shown(page)).step === 2);
+  await page.click("#btn-cta");
+  await page.click("#btn-cta");
   await settle(page);
+  ok(c, "at the decision the page waits", (await shown(page)).step === 4 && !(await reach(page, 5, 3000)));
+  await page.click("#btn-decide");
+  await settle(page);
+  ok(c, "after the approval it stays on the decision: the figures move, the page does not", !(await reach(page, 5, 8000)) && (await shown(page)).main === "Next: the drafts");
+  await page.click("#btn-cta");
+  await page.waitForSelector('.draft[data-status="pending"]', { timeout: 15000 });
+  ok(c, "at the drafts the band says Your approval", (await yours(page)).join() === "prepare");
+  await approveDrafts(page);
   s = await shown(page);
+  ok(c, "the run ends on the report, nothing marked and nothing left to press but the report and Start again", s.step === 5 && !s.main && !s.marked && DONE.test(await title(page)), JSON.stringify(s));
+  await page.click("#btn-restart");
+  await settle(page);
   const reopened = await page.waitForFunction(() => document.querySelector('.vc-step[data-step="propose"]')?.dataset.turn === "yours", null, { timeout: 10000 }).then(() => true, () => false);
-  ok(c, "Replay plays the case again from Spot, its decision open again", s.step === 1 && s.play === "Pause" && reopened, JSON.stringify(s));
+  ok(c, "Start again runs the case again from Spot, its decision open again", (await shown(page)).step === 1 && reopened);
   await context.close();
 });
 
@@ -385,7 +364,7 @@ await runCase("kpis", async (c) => {
     cost: { was: "", value: euro(atStake), note: "if nothing changes", state: "risk" },
     fixed: { value: "0", unit: `of ${n}`, note: `${euro(exp.alert.spend_eur)} of orders` },
     time: { value: "0:00", unit: "min", note: `oldest waited ${int(exp.age.oldestDays)} days` },
-    session: { value: `≈ ${euroCents(exp.estimate.eur)}`, note: "estimate if run live" }
+    session: { value: `≈ ${euroCents(exp.estimate.eur)}`, note: "this replay: €0", label: "A live run would cost" }
   };
   for (const [w, hgt, query] of [[1920, 1080, ""], [1280, 720, ""], [1280, 720, "?guide=present"]]) {
     const tag = `${w}${query ? ", guide open" : ""}`;
@@ -393,10 +372,11 @@ await runCase("kpis", async (c) => {
     await open(page, query);
     const tiles = await page.$$eval("[data-vc-kpi]", (els) => els.map((e) => {
       const r = e.getBoundingClientRect();
-      return { name: e.dataset.vcKpi, inHeader: !!e.closest("header.app-header"), left: r.left, right: r.right, top: r.top };
+      const claim = document.getElementById("claim").getBoundingClientRect();
+      return { name: e.dataset.vcKpi, inFigures: !!e.closest(".vc-screen__head .vc-figures"), left: r.left, right: r.right, top: r.top, besideClaim: r.left >= claim.right - 1 && r.top < claim.bottom + 200 };
     }));
-    ok(c, `${tag}: four key figures in the header`, tiles.length === 4 && tiles.every((t) => t.inHeader), JSON.stringify(tiles.map((t) => t.name)));
-    ok(c, `${tag}: they sit top right`, tiles.every((t) => t.top < 40 && t.left >= w * 0.4) && Math.max(...tiles.map((t) => t.right)) >= w - 40, JSON.stringify(tiles.map((t) => [Math.round(t.left), Math.round(t.top)])));
+    ok(c, `${tag}: four key figures in the screen's head, beside the claim`, tiles.length === 4 && tiles.every((t) => t.inFigures && t.besideClaim), JSON.stringify(tiles));
+    ok(c, `${tag}: they sit top right`, tiles.every((t) => t.top < hgt * 0.35 && t.left >= w * 0.4) && Math.max(...tiles.map((t) => t.right)) >= w - 80, JSON.stringify(tiles.map((t) => [Math.round(t.left), Math.round(t.top)])));
     for (const [id, want] of Object.entries(first)) {
       const got = await kpi(page, id);
       ok(c, `${tag}: before anything runs, ${id} shows the engine's figure`, Object.entries(want).every(([k, v]) => got[k] === v), JSON.stringify(got));
@@ -406,34 +386,37 @@ await runCase("kpis", async (c) => {
   }
   const { page, context } = await newPage();
   await open(page, `?case=${slug(LEAD)}&step=4`);
-  await page.waitForSelector('.opt[data-recommended="true"] [data-action="approve"]:not([disabled])', { timeout: 10000 });
+  await page.waitForSelector("#btn-decide:not([disabled])", { timeout: 10000 });
   const before = await kpi(page, "cost");
   ok(c, "before the decision, At stake a year shows the engine's yearly cost if nothing changes", sameTile(before, first.cost), JSON.stringify(before));
   const fixedBefore = await kpi(page, "fixed");
   ok(c, "Records fixed starts at 0 of the case", fixedBefore.value === "0" && fixedBefore.unit === `of ${n}` && !fixedBefore.was, JSON.stringify(fixedBefore));
   const clock1 = await kpi(page, "time");
-  await page.waitForTimeout(2300); // the clock redraws once a second
+  await page.waitForTimeout(2300); // nothing moves by itself: the clock does not tick on screen
   const clock2 = await kpi(page, "time");
-  ok(c, "the detection → decision clock runs while the decision waits", clock1.value !== clock2.value && /^\d+:\d\d$/.test(clock2.value), `${clock1.value} → ${clock2.value}`);
+  ok(c, "the detection to decision clock stands still while the decision waits", clock1.value === clock2.value && /^\d+:\d\d$/.test(clock2.value), `${clock1.value} → ${clock2.value}`);
   ok(c, "it names how long the oldest exception has waited", clock2.note === `oldest waited ${int(exp.age.oldestDays)} days`, clock2.note);
-  await page.click('.opt[data-recommended="true"] [data-action="approve"]');
+  ok(c, "no key figure carries the highlighter before a decision", !(await page.locator("[data-vc-kpi] mark, [data-vc-kpi] .vc-mark").count()));
+  await page.click("#btn-decide");
   await page.waitForTimeout(400);
   const cost = await kpi(page, "cost");
   const want = stakeTile(exp, f);
   ok(c, "after the decision, the stake is struck through and the tile shows what is left, the engine's figures", sameTile(cost, want) && want.was === euro(atStake), `${JSON.stringify(cost)} vs ${JSON.stringify(want)}`);
-  const struck = await page.$eval("#kpi-cost .kpi-was", (e) => ({ tag: e.tagName, cls: e.className, line: getComputedStyle(e).textDecorationLine }));
-  ok(c, "the old value is Vici's vc-stat__was, struck through", struck.tag === "S" && /\bvc-stat__was\b/.test(struck.cls) && /line-through/.test(struck.line), JSON.stringify(struck));
+  const struck = await page.$eval("#kpi-cost .vc-stat__was", (e) => ({ tag: e.tagName, line: getComputedStyle(e).textDecorationLine }));
+  ok(c, "the old value is Vici's vc-stat__was, struck through", struck.tag === "S" && /line-through/.test(struck.line), JSON.stringify(struck));
+  ok(c, "the decision's figures carry Vici's highlighter (Vici.figure)", (await page.locator("#kpi-cost mark, #kpi-cost .vc-mark").count()) >= 1);
   const fixed = await kpi(page, "fixed");
   ok(c, "Records fixed is the engine's projection, the 0 struck through", fixed.was === "0" && fixed.value === int(f.closed) && fixed.unit === `of ${n}` && /^projected/.test(fixed.note), JSON.stringify(fixed));
   const t1 = await kpi(page, "time");
   await page.waitForTimeout(1300);
   const t2 = await kpi(page, "time");
-  ok(c, "the clock stops at the decision", t1.value === t2.value && t2.state === "gain", `${t1.value} → ${t2.value}`);
+  const secs = (v) => v.split(":").reduce((a, b) => a * 60 + Number(b), 0);
+  ok(c, "the clock stops at the decision and shows the time it measured, the wait included", t1.value === t2.value && t2.state === "gain" && secs(t2.value) >= 2, `${t1.value} → ${t2.value}`);
   await goStep(page, 5);
   await approveDrafts(page);
   await page.waitForTimeout(300);
   const session = await kpi(page, "session");
-  ok(c, "Session cost is the estimate of the same run, labelled as one", session.value === `≈ ${euroCents(exp.estimate.eur)}` && /estimate/.test(session.note), `${session.value} vs ${euroCents(exp.estimate.eur)}`);
+  ok(c, "what a live run would cost is the estimate of the same run, beside this replay's €0", session.value === `≈ ${euroCents(exp.estimate.eur)}` && session.note === "this replay: €0" && session.label === "A live run would cost", JSON.stringify(session));
   const guide = await page.$$eval("[data-fig]", (els) => Object.fromEntries(els.map((e) => [e.dataset.fig, e.textContent])));
   ok(c, "the guide quotes the engine's figures", guide["lead.yearly"] === euro(atStake) && guide["lead.left"] === euro(stakeAfter(exp, f).left) && guide["lead.n"] === n && guide["lead.age"] === `${int(exp.age.oldestDays)} days` && guide["lead.session"] === euroCents(exp.estimate.eur) && guide["lead.fixed"] === `${int(f.closed)} of ${n}`, JSON.stringify(guide));
   await context.close();
@@ -449,20 +432,20 @@ await runCase("cases", async (c) => {
     await page.click("#btn-start");
     await confirmReviewIfAny(page);
     await goStep(page, 4);
-    await page.waitForSelector('.opt[data-recommended="true"] [data-action="approve"]:not([disabled])', { timeout: 10000 });
-    const rec = await page.$eval('.opt[data-recommended="true"]', (e) => e.dataset.path);
-    await page.click('.opt[data-recommended="true"] [data-action="approve"]');
+    await page.waitForSelector(`${REC} [data-action="approve"]:not([disabled])`, { timeout: 10000 });
+    const rec = await page.$eval(REC, (e) => e.dataset.path);
+    await page.click("#btn-decide");
     await page.waitForTimeout(300);
     const fixed = await kpi(page, "fixed");
     const cost = await kpi(page, "cost");
     await goStep(page, 5);
     await approveDrafts(page);
     const t = await title(page);
-    const report = await page.locator(".report").innerText();
+    const report = await page.locator("#dq-report").innerText();
     ok(c, `${sc.id}: recommends what the script recommends`, rec === exp.options.recommended, rec);
     const want = stakeTile(exp, f);
     ok(c, `${sc.id}: Records fixed and At stake a year are the engine's`, fixed.value === int(f.closed) && sameTile(cost, want), `${fixed.value}/${int(f.closed)} ${JSON.stringify(cost)} vs ${JSON.stringify(want)}`);
-    ok(c, `${sc.id}: ends with nothing sent`, t === "Done. Nothing was sent." && /nothing was sent/i.test(report) && (await page.locator('.draft[data-status="approved"]').count()) === exp.drafts.length, t);
+    ok(c, `${sc.id}: ends with nothing sent`, DONE.test(t) && /nothing was sent/i.test(report) && (await page.locator('.draft[data-status="approved"]').count()) === exp.drafts.length, t);
     if (errors.length) c[`${sc.id}: page errors`] = `FAIL: ${errors.join(" | ")}`;
     await page.screenshot({ path: path.join(OUT, `case-${slug(sc.id)}-done.png`) });
     await context.close();
@@ -476,11 +459,11 @@ await runCase("paths", async (c) => {
     const exp = await expectedRun(LEAD, { decide: (o) => [{ options_seq: o.options_seq, option_id: o.recommended, decision: "rejected" }, { options_seq: o.options_seq, option_id: "A", decision: "approved" }] });
     const { page, context } = await newPage();
     await open(page, `?case=${slug(LEAD)}&step=4`);
-    await page.waitForSelector('.opt[data-recommended="true"] [data-action="reject"]:not([disabled])', { timeout: 10000 });
-    await page.click('.opt[data-recommended="true"] [data-action="reject"]');
-    await page.waitForSelector('.opt[data-recommended="true"][data-status="rejected"]', { timeout: 5000 });
-    ok(c, "a rejected path stays on screen as rejected, the others stay open", (await page.locator('.opt[data-path="A"] [data-action="approve"]:not([disabled])').count()) === 1);
-    await page.click('.opt[data-path="A"] [data-action="approve"]');
+    await page.waitForSelector(`${REC} [data-action="reject"]:not([disabled])`, { timeout: 10000 });
+    await page.click(`${REC} [data-action="reject"]`);
+    await page.waitForSelector(`${REC}[data-status="rejected"]`, { timeout: 5000 });
+    ok(c, "a rejected path stays on screen as rejected, the others stay open", (await page.locator('th[data-path="A"] [data-action="approve"]:not([disabled])').count()) === 1);
+    await page.click('th[data-path="A"] [data-action="approve"]');
     await page.waitForTimeout(300);
     const fixed = await kpi(page, "fixed");
     const fa = approvedFigures(exp);
@@ -488,17 +471,17 @@ await runCase("paths", async (c) => {
     await goStep(page, 5);
     ok(c, "path A drafts what A allows", (await page.locator('.draft[data-status="pending"]').count()) === exp.drafts.length && (await page.$$eval(".draft", (els) => els.map((e) => e.dataset.kind).join())) === exp.drafts.map((d) => d.kind).join());
     await approveDrafts(page);
-    ok(c, "and ends with nothing sent", (await title(page)) === "Done. Nothing was sent.");
+    ok(c, "and ends with nothing sent", DONE.test(await title(page)), await title(page));
     await context.close();
   }
   // Accept the risk.
   {
     const { page, context } = await newPage();
     await open(page, `?case=${slug(LEAD)}&step=4`);
-    await page.waitForSelector('.opt[data-path="nothing"] textarea:not([disabled])', { timeout: 10000 });
-    ok(c, "accepting the risk needs a reason", await page.isDisabled('.opt[data-path="nothing"] [data-action="accept"]'));
+    await page.waitForSelector("#nothing-reason:not([disabled])", { timeout: 10000 });
+    ok(c, "accepting the risk needs a reason", await page.isDisabled('th[data-path="nothing"] [data-action="accept"]'));
     await page.fill("#nothing-reason", "Lower priority this quarter.");
-    await page.click('.opt[data-path="nothing"] [data-action="accept"]');
+    await page.click('th[data-path="nothing"] [data-action="accept"]');
     await page.waitForTimeout(300);
     const cost = await kpi(page, "cost");
     const stake = (await expectedRun(LEAD)).options.nothing.figures.gains_cost_eur_per_year;
@@ -506,21 +489,21 @@ await runCase("paths", async (c) => {
     await goStep(page, 5);
     ok(c, "a risk memo waits for approval", (await page.$$eval('.draft[data-status="pending"]', (els) => els.map((e) => e.dataset.kind).join())) === "risk_memo");
     await approveDrafts(page);
-    ok(c, "the report records the accepted risk", /risk is accepted|accepted/i.test(await page.locator(".report").innerText()));
+    ok(c, "the report records the accepted risk", /risk is accepted|accepted/i.test(await page.locator("#dq-report").innerText()));
     await context.close();
   }
   // Reject every path.
   {
     const { page, context } = await newPage();
     await open(page, `?case=${slug(LEAD)}&step=4`);
-    await page.waitForSelector('.opt[data-recommended="true"] [data-action="reject"]:not([disabled])', { timeout: 10000 });
+    await page.waitForSelector(`${REC} [data-action="reject"]:not([disabled])`, { timeout: 10000 });
     for (;;) {
-      const open1 = page.locator('.opt:not(.opt--nothing):not([data-status="rejected"]) [data-action="reject"]:not([disabled])');
+      const open1 = page.locator('th:not([data-path="nothing"]) [data-action="reject"]:not([disabled])');
       if (!(await open1.count())) break;
       await open1.first().click();
       await page.waitForTimeout(200);
     }
-    await page.waitForFunction(() => document.querySelector('.stepbar .vc-step__button[data-step="5"]') && !document.querySelector('.stepbar .vc-step__button[data-step="5"]').disabled, null, { timeout: 10000 });
+    await page.waitForFunction(() => document.querySelector('#steps .vc-step__button[data-step="5"]') && !document.querySelector('#steps .vc-step__button[data-step="5"]').disabled, null, { timeout: 10000 });
     await goStep(page, 5);
     ok(c, "with every path rejected nothing is drafted", (await title(page)) === "Every path was rejected: nothing to draft" && (await page.locator(".draft").count()) === 0, await title(page));
     await context.close();
@@ -535,19 +518,19 @@ await runCase("paths", async (c) => {
     await page.waitForSelector(".review-table", { timeout: 10000 });
     const rows = await page.locator(".review-table tbody tr").count();
     ok(c, "the review lists every AI suggestion and waits", rows > 0 && (await page.$eval('.vc-step[data-step="check"]', (e) => e.dataset.turn)) === "yours", `${rows} rows`);
-    const turn = await page.locator(".review .turn").textContent().catch(() => "");
-    ok(c, "the review says it is your turn, and nothing says the agent is still checking", /^Your turn\s*Approve or reject each suggestion, then confirm\.$/.test(turn.trim()) && !(await page.locator(".story .step-wait").count()), turn);
-    ok(c, "Approve all carries vc-attention while lines wait", (await page.$$eval("#stage .vc-attention", (els) => els.map((b) => b.id))).join() === "btn-review-all");
+    let s = await shown(page);
+    ok(c, "the bar asks for the review, and nothing says the agent is still checking", /^Approve or reject each suggestion, then confirm\. \d+ lines? (is|are) still open\.$/.test(s.ask) && !(await page.locator("#stage .step-wait").count()), s.ask);
+    ok(c, "while lines wait, Approve all is the bar's main action", s.main === "Approve all");
     ok(c, "Confirm waits until every line is decided", await page.isDisabled("#btn-review-confirm"));
     await page.click(".review-table tbody tr >> nth=0 >> [data-action=\"reject\"]");
     await page.click("#btn-review-all");
     ok(c, "Approve all decides every line", !(await page.isDisabled("#btn-review-confirm")));
-    const turn2 = await page.locator(".review .turn").textContent().catch(() => "");
-    ok(c, "then the turn asks for Confirm, which carries vc-attention", /^Your turn\s*Every line is decided: confirm the review\.$/.test(turn2.trim()) && (await page.$$eval("#stage .vc-attention", (els) => els.map((b) => b.id))).join() === "btn-review-confirm", turn2);
+    s = await shown(page);
+    ok(c, "then the bar asks for Confirm, its main action now", /^Every line is decided: confirm the review\./.test(s.ask) && s.main === "Confirm the review", JSON.stringify(s));
     await page.click("#btn-review-confirm");
-    await page.waitForSelector(".case-card", { timeout: 10000 });
-    ok(c, "after the review the case shows what you approved", /AI suggestions approved/.test(await page.locator(".case-card").innerText()) && exp.alert !== null);
-    ok(c, 'and the story ends with "Next: what it costs"', (await page.locator("#btn-cta").textContent().catch(() => "")).trim() === "Next: what it costs");
+    await page.waitForSelector(".case-rows", { timeout: 10000 });
+    ok(c, "after the review the case shows what you approved", /AI suggestions approved/.test(await page.locator(".case-rows").innerText()) && exp.alert !== null);
+    ok(c, 'and the bar ends with "Next: what it costs"', (await page.locator("#btn-cta").textContent().catch(() => "")).trim() === "Next: what it costs");
     await context.close();
   }
 });
@@ -579,7 +562,7 @@ await runCase("lean", async (c) => {
   await sample("the tip");
   await page.click("#btn-start");
   for (const n of [1, 2, 3, 4]) { await goStep(page, n); await sample(`step ${n}`); }
-  await page.click('.opt[data-recommended="true"] [data-action="approve"]');
+  await page.click("#btn-decide");
   await sample("step 4, decided");
   await goStep(page, 5);
   await page.$$eval(".draft details", (ds) => ds.forEach((d) => { d.open = true; }));
@@ -673,17 +656,18 @@ await runCase("layout", async (c) => {
             const hit = document.elementFromPoint(b.left + b.width / 2, b.top + b.height / 2);
             out.main.push({ inView, covered: !(hit && (hit === el || el.contains(hit))) });
           }
-          for (const el of document.querySelectorAll(".kpi .vc-stat__label, .kpi .kpi-note, .kpi .vc-stat__value")) if (el.scrollWidth > el.clientWidth + 1) out.cut.push(el.textContent.trim());
-          for (const el of document.querySelectorAll(".stage .panel, .stage .drafts, .stage .options")) if (el.scrollHeight > el.clientHeight + 2) out.panels.push(el.className);
-          // The story and the bar under it fit at every size: nothing of what just happened hides under the bar.
-          for (const el of document.querySelectorAll(".stage .panel.story")) if (el.scrollHeight > el.clientHeight + 2) out.story.push(`${el.scrollHeight - el.clientHeight} px`);
+          for (const el of document.querySelectorAll("[data-vc-kpi] .vc-stat__label, [data-vc-kpi] .vc-stat__note, [data-vc-kpi] .vc-stat__value")) if (el.scrollWidth > el.clientWidth + 1) out.cut.push(el.textContent.trim());
+          for (const el of document.querySelectorAll("#stage [data-vc-panel], #stage .drafts, #stage .vc-table-wrap")) if (el.scrollHeight > el.clientHeight + 2) out.panels.push(el.className || el.dataset.vcPanel);
+          // The agent's panel (what it does and what you decide) fits at every size: nothing of it hides under the bar.
+          const agent = document.querySelector("#stage [data-vc-panel]");
+          if (agent && agent.scrollHeight > agent.clientHeight + 2) out.story.push(`${agent.scrollHeight - agent.clientHeight} px`);
           return out;
         }, main);
         if (r.scrollX || r.scrollY) problems.push(`${state}: the page scrolls ${r.scrollX ? "sideways" : ""}${r.scrollY ? " down" : ""}`);
         if (main && (!r.main.length || r.main.some((m) => !m.inView || m.covered))) problems.push(`${state}: the main action is out of view or covered (${JSON.stringify(r.main)})`);
         if (r.cut.length) problems.push(`${state}: cut key-figure text: ${r.cut.join(" | ")}`);
         if (w >= 1920 && r.panels.length) problems.push(`${state}: a panel needs scrolling: ${r.panels.join(", ")}`);
-        if (r.story.length) problems.push(`${state}: the story needs scrolling (${r.story.join(", ")})`);
+        if (r.story.length) problems.push(`${state}: the agent's panel needs scrolling (${r.story.join(", ")})`);
         await page.screenshot({ path: path.join(OUT, `${tag}-${state.replace(/\W+/g, "-")}.png`) });
       };
       await open(page);
@@ -692,17 +676,115 @@ await runCase("layout", async (c) => {
       await look("1 Spot", "#btn-cta");
       for (const n of [2, 3]) { await goStep(page, n); await look(`${n} step`, "#btn-cta"); }
       await goStep(page, 4);
-      await look("4 Propose", '.opt[data-recommended="true"] [data-action="approve"]');
-      await page.click('.opt[data-recommended="true"] [data-action="approve"]');
+      await look("4 Propose", "#btn-decide");
+      await page.click("#btn-decide");
       await look("4 decided", "#btn-cta");
       await goStep(page, 5);
-      await look("5 drafts", '.draft[data-status="pending"] [data-action="approve"]');
+      await look("5 drafts", "#btn-approve-draft");
       await approveDrafts(page);
-      await look("5 report", "#btn-audit");
+      await look("5 report", "#btn-report-pdf");
       for (const e of errors) problems.push(`page error: ${e}`);
       ok(c, tag, !problems.length, problems.join(" | "));
       await context.close();
     }
+  }
+});
+
+// ---- print -------------------------------------------------------------------------------------------
+// The saved report: each of its pages fits one A4 landscape sheet in every case, so the PDF has exactly as
+// many pages as the report has sections and no sheet carries only an overflow. And the notice a link shows
+// when it reopens the review sits in the page's flow: it covers neither the claim nor a key figure, and it
+// leaves once the review is decided.
+await runCase("print", async (c) => {
+  for (const cs of ["early-pay", "duplicate", "onboarding", "requester", "punchout", "unclassified"]) {
+    const { page, context } = await newPage({ width: 1280, height: 720 });
+    await open(page, `?case=${cs}`);
+    await page.click("#btn-start");
+    if (cs === "unclassified") await confirmReviewIfAny(page);
+    await goStep(page, 4);
+    await page.waitForSelector(`${REC} [data-action="approve"]:not([disabled])`, { timeout: 10000 });
+    await page.click(`${REC} [data-action="approve"]`);
+    await page.waitForSelector("#btn-cta", { timeout: 5000 });
+    await goStep(page, 5);
+    await approveDrafts(page);
+    const sections = await page.locator("#dq-report .vc-report__page").count();
+    await page.evaluate(() => window.Vici.report.prepare(document.getElementById("dq-report")));
+    await page.emulateMedia({ media: "print" });
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1");
+    const pages = (pdf.match(/\/Type\s*\/Page(?!s)/g) || []).length;
+    ok(c, `${cs}: the PDF has one sheet per report page`, pages === sections, `${pages} sheets for ${sections} pages`);
+    await context.close();
+  }
+  const { page, context } = await newPage({ width: 1280, height: 720 });
+  await open(page, "?case=unclassified&step=5");
+  await page.waitForSelector("#banners .vc-alert", { timeout: 10000 });
+  const overlap = await page.evaluate(() => {
+    const b = document.querySelector("#banners .vc-alert").getBoundingClientRect();
+    const hit = (e) => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; };
+    return [...document.querySelectorAll("#claim, [data-vc-kpi]")].filter(hit).map((e) => e.id || e.dataset.vcKpi);
+  });
+  ok(c, "the link's review notice covers neither the claim nor a key figure", !overlap.length, overlap.join(", "));
+  await page.click("#btn-review-all");
+  await page.click("#btn-review-confirm");
+  await page.waitForSelector(".case-rows", { timeout: 15000 });
+  ok(c, "the notice leaves once the review is decided", !(await page.locator("#banners .vc-alert").count()));
+  await context.close();
+  // A link that replays a decision shows "not timed" in the time tile: the four key figures still sit on one row.
+  for (const q of ["?case=early-pay&step=5&path=A", "?case=early-pay&step=5&path=B", "?case=early-pay&step=4&path=B", "?case=unclassified&step=4&path=B"]) {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page, q);
+    await t.page.waitForFunction(() => document.querySelector("#kpi-time")?.textContent.includes("not timed") || document.querySelector(".review-table"), null, { timeout: 15000 });
+    const rows = await t.page.$$eval("[data-vc-kpi]", (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().top))).size);
+    ok(c, `${q}: the key figures stay on one row at 1280`, rows === 1, `${rows} rows`);
+    await t.context.close();
+  }
+  // The accepted risk with its memo rejected: the report neither claims a memo nor calls it a costed fix.
+  for (const cs of ["early-pay", "punchout"]) {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page, `?case=${cs}&step=4`);
+    await t.page.waitForSelector("#nothing-reason:not([disabled])", { timeout: 10000 });
+    await t.page.fill("#nothing-reason", "Lower priority this quarter.");
+    await t.page.click('th[data-path="nothing"] [data-action="accept"]');
+    await t.page.waitForSelector("#btn-cta", { timeout: 5000 });
+    await goStep(t.page, 5);
+    await t.page.click('.draft[data-status="pending"] [data-action="reject"] >> nth=0');
+    await t.page.waitForSelector("#dq-report", { timeout: 15000 });
+    const text = await t.page.locator("#dq-report").innerText();
+    ok(c, `${cs}: risk accepted, memo rejected: the report says no memo records it and calls it a decision`, /though you rejected the memo that would record it/.test(text) && !/recorded in a memo/.test(text) && /from a tip to a decision/i.test(text) && !/costed fix/.test(text), text.slice(0, 300));
+    await t.context.close();
+  }
+  // Rejecting every path is the decision: the clock stops there and stays stopped on the report.
+  {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page);
+    await t.page.click("#btn-start");
+    await goStep(t.page, 4);
+    await t.page.waitForSelector(`${REC} [data-action="approve"]:not([disabled])`, { timeout: 10000 });
+    for (let i = 0; i < 6; i += 1) {
+      const r = t.page.locator('th[data-path]:not([data-path="nothing"]) [data-action="reject"]:not([disabled])');
+      if (!(await r.count())) break;
+      await r.first().click();
+      await t.page.waitForTimeout(250);
+    }
+    const at = (await kpi(t.page, "time")).value;
+    await t.page.waitForTimeout(2200);
+    const later = (await kpi(t.page, "time")).value;
+    await goStep(t.page, 5);
+    await t.page.waitForTimeout(500);
+    const onReport = (await kpi(t.page, "time")).value;
+    ok(c, "with every path rejected the clock stops at the last rejection", at === later && later === onReport, `${at} / ${later} / ${onReport}`);
+    await t.context.close();
+  }
+  // Rejecting a draft: the report's summary no longer states the plan's figures; the engine's table holds them.
+  {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page, "?case=early-pay&step=5&path=B");
+    await t.page.waitForSelector('.draft[data-status="pending"]', { timeout: 15000 });
+    await t.page.click('.draft[data-status="pending"] [data-action="reject"] >> nth=0');
+    await approveDrafts(t.page);
+    const text = await t.page.locator("#dq-report").innerText();
+    ok(c, "after a rejected draft the summary says so and states no planned saving", /You rejected one of its drafts, so the engine's figures in this report say what it now fixes and avoids\./.test(text) && !/It avoids €/.test(text), text.slice(0, 400));
+    await t.context.close();
   }
 });
 

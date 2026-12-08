@@ -5,6 +5,7 @@
 // Steps: 0 the tip, 1 Spot, 2 Check, 3 Calculate, 4 Propose, 5 Prepare.
 
 import { labelKind } from "./labels.js";
+import { PARAMS } from "./params.js";
 
 export const STEPS = Object.freeze([
   { n: 0, id: "tip", name: "The tip" },
@@ -183,4 +184,42 @@ export function approved(run) {
 export function rejectedIds(run) {
   const seq = run.options?.options_seq;
   return new Set(run.decisions.filter((d) => d.decision === "rejected" && d.options_seq === seq).map((d) => d.option_id));
+}
+
+/**
+ * The approved path's figures as the person's draft decisions leave them: a path's correction (change
+ * request or follow-ups) and its prevention each count only while not every draft of that kind is rejected.
+ * Returns null without an approved path.
+ */
+export function effectiveFigures(run) {
+  const ok = approved(run);
+  if (!ok || ok.nothing || !ok.option) return null;
+  const f = { ...(ok.option.figures || {}) };
+  const of = (kinds) => run.drafts.filter((d) => kinds.includes(d.kind));
+  const allRejected = (list) => list.length > 0 && list.every((d) => d.status === "rejected");
+  const fixDropped = allRejected(of(["change_request", "follow_up"]));
+  const preventDropped = allRejected(of(["prevention"]));
+  // The one-off cost counts only the work still going ahead: the source fix is the difference between a
+  // path with prevention (C, D) and its base path (A, B).
+  const base = { C: "A", D: "B" }[ok.decision.option_id];
+  const sibling = base ? run.options?.options?.find((o) => o.id === base)?.figures : null;
+  const sourceEffort = base ? (sibling ? Math.max(0, (Number(f.effort_eur) || 0) - (Number(sibling.effort_eur) || 0)) : PARAMS.source_fix_days * PARAMS.day_rate_eur) : 0;
+  if (fixDropped) { f.closed = 0; f.avoided_now_eur = 0; f.effort_eur = base ? sourceEffort : 0; }
+  else {
+    // Follow-ups count by the records of the ones the person approved (paths B and D): the expected
+    // closures, what they avoid now and the follow-up work scale with that share.
+    const ups = of(["follow_up"]).filter((d) => d.status !== "pending");
+    const recs = (d) => (Array.isArray(d.records) ? d.records.length : 0);
+    const all = ups.reduce((t, d) => t + recs(d), 0);
+    const kept = ups.filter((d) => d.status === "approved").reduce((t, d) => t + recs(d), 0);
+    if (all > 0 && kept < all && of(["follow_up"]).every((d) => d.status !== "pending")) {
+      const share = kept / all;
+      f.closed = Math.floor((Number(f.closed) || 0) * share);
+      f.avoided_now_eur = (Number(f.avoided_now_eur) || 0) * share;
+      const upEffort = Math.max(0, (Number(f.effort_eur) || 0) - sourceEffort);
+      f.effort_eur = sourceEffort + upEffort * share;
+    }
+  }
+  if (preventDropped) { f.future_avoided_eur_per_year = 0; f.prevented_per_year = 0; f.effort_eur = Math.max(0, (Number(f.effort_eur) || 0) - sourceEffort); }
+  return { f, fixDropped, preventDropped, id: ok.decision.option_id };
 }

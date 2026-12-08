@@ -65,6 +65,7 @@ export async function runScript(script, { world, toolbox, hooks = {} }) {
       vars["approved.title"] = r.title;
       vars["decision.note"] = r.note || "none given";
       if (path !== "nothing") for (const [k, v] of Object.entries(vars)) if (k.startsWith(`path.${path}.`)) vars[`approved.${k.slice(path.length + 6)}`] = v;
+      vars["approved.title"] = r.title; // the title the person saw on the screen, not the engine's path name
       // A recorded script keeps what the live run said, drafted and reported for the path it took
       // (d.paths[path]); every other path uses the script's general texts.
       const own = d.paths?.[path] || {};
@@ -84,9 +85,21 @@ export async function runScript(script, { world, toolbox, hooks = {} }) {
           await tool("ui_draft_action", { kind, recipient: t.recipient || d.drafts[kind]?.recipient, subject: t.subject, body: t.body });
         }
       }
-      await tool("ui_await_approvals", {});
+      const decided = await tool("ui_await_approvals", {});
       const outcome = path === "nothing" ? "risk_accepted" : "fix_approved";
-      await tool("ui_final_report", { outcome, markdown: own.report || d.report[outcome] });
+      let markdown = own.report || d.report[outcome];
+      // The script's report states what the path fixes as planned. Once the person has rejected some of
+      // its drafts that plan no longer holds, so the report's decision line says so and leaves the
+      // figures to the engine's table instead of stating the plan's.
+      // On the accepted risk, a rejected memo means nothing records the decision: the report says so.
+      if (path === "nothing" && decided.rejected > 0) markdown = markdown.replace(/the risk is accepted and recorded in a memo/g, "the risk is accepted, though you rejected the memo that would record it");
+      if (path !== "nothing" && decided.rejected > 0) {
+        const decision = /(\*\*Decision:\*\* path \{\{approved\.path\}\}, \{\{approved\.title\}\}): approved, re-scan pending\.[^\n]*/;
+        markdown = markdown.replace(decision, decided.approved === 0
+          ? "$1: approved, but you rejected every one of its drafts, so nothing is corrected yet; the engine's figures in this report say what is still at stake."
+          : `$1: approved, re-scan pending. You rejected ${decided.rejected === 1 ? "one of its drafts" : "some of its drafts"}, so the engine's figures in this report say what it now fixes and avoids.`);
+      }
+      await tool("ui_final_report", { outcome, markdown });
       return;
     }
   }
