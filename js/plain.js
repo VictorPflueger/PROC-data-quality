@@ -117,7 +117,7 @@ export function plainText(world, text) {
   out = out.replace(/(?<![\p{L}\p{N}-])([A-Z]{2,6}(?:-[A-Z]{2,8})?)(?![\p{L}\p{N}-])/gu, (m, code) => ix.taxonomy.get(code)?.name || m);
   out = out.replace(/\b(?:(material master|material) )?(M\d{5})\b/g, (m, word, id) => { const mat = ix.materials.get(id); return mat ? (word ? `the material master (${mat.description})` : mat.description) : m; });
   // A supplier number on its own (a table cell) is the supplier's name.
-  out = out.replace(/(^|[|(]\s*|\s)(\d{5})(?=\s*(?:[|),(]|$))/gm, (m, lead, id) => { const name = supplierName(world, id); return name ? `${lead}${name}` : m; });
+  out = out.replace(/(?<!(?:[Ss]uppliers?|account|vendor))(^|[|(]\s*|\s)(\d{5})(?=\s*(?:[|),(]|$))/gm, (m, lead, id) => { const name = supplierName(world, id); return name ? `${lead}${name}` : m; });
   // A greeting's next paragraph starts with a capital, as British letters do.
   out = out.replace(/^((?:Hello|Dear|Hi) [^\n]*,\n\n)([a-z])/gm, (m, g, c) => g + c.toUpperCase());
   // Record keys of the exception log: "80012@3000" (a supplier in a company code), "30041+80013" (a pair).

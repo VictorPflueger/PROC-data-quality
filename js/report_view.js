@@ -68,7 +68,7 @@ export function buildReport(run, world, caseTitle = "The case") {
   const ok = approved(run);
   const live = run.mode === "live";
   const date = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long", year: "numeric" });
-  const decision = ok ? (ok.nothing ? "The risk was accepted, with the reason recorded in a memo" : `Path ${ok.decision.option_id} approved: ${plainText(world, ok.option?.title || "")}`) : "Every path was rejected";
+  const decision = ok ? (ok.nothing ? `The risk was accepted. Your reason: “${ok.decision.note || "none given"}”` : `Path ${ok.decision.option_id} approved: ${plainText(world, ok.option?.title || "")}`) : "Every path was rejected";
   const rows = [];
   if (run.review?.decision) {
     const d = run.review.decision.decisions || [];

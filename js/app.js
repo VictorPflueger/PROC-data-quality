@@ -338,7 +338,7 @@ export async function initApp() {
       : null;
     state.step = Math.max(1, Math.min(toStep, 5));
     state.deepLink = state.step > 1 ? state.step : null;
-    state.untimed = state.step >= 5; // a link to Prepare takes the decision itself, so no wait is timed
+    state.untimed = false; // set once a link takes the decision itself (below)
     bus.emit("run_start", {
       run_id, mode, entry: "scenario", title: `Case ${sc.n}: ${sc.title}`, scenario_id: sc.id, tip: sc.tip,
       params: { ...PARAMS }, params_changed: [],
@@ -392,7 +392,13 @@ export async function initApp() {
       const pick = ids.includes(wanted) ? wanted : ev.payload.recommended;
       // Without a path in the link, the link itself picks the recommended path: the report says so.
       if (!ids.includes(wanted)) state.run.decidedByLink = true;
+      state.untimed = true; // the link took the decision, so no wait is timed
       queueMicrotask(() => decide(pick, "approved"));
+    }
+    // A link cannot redo a review of AI suggestions: it stops there and says so.
+    if (state.deepLink && state.deepLink > 2 && state.run.waiting === "review" && state.run.mode === "simulation") {
+      state.step = 2; state.deepLink = null; syncUrl();
+      showBanner({ level: "info", text: "The link reopened the review of the AI's suggestions. Decide them again to go on; the link cannot make that review for you.", timeout: 0 });
     }
     if (state.deepLink && state.run.reached >= state.deepLink) { state.step = state.deepLink; state.deepLink = null; syncUrl(); }
     // Live too, the page never moves by itself: when the agent reaches the next step, the step's Next

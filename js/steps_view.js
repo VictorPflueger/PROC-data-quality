@@ -530,8 +530,8 @@ function prepareStep(run, ctx) {
           h("button", { type: "button", class: "vc-button vc-button--ghost vc-button--sm", dataset: { action: "reject" }, on: { click: () => handlers.onDraft(d.action_id, "rejected") } }, "Reject", h("span", { class: "vc-visually-hidden" }, ` draft ${k + 1}`)))
         : h("p", { class: "draft-status" }, d.status === "approved" ? "Approved by you. Not sent: this page has no email or ERP (enterprise resource planning) connection." : "Rejected by you"));
   });
-  const draftEx = exhibit("5.1", firstPending || !drafts.length ? "What the agent drafted, waiting for a person" : "What the agent drafted, decided by you", drafts.length ? h("div", { class: "drafts" }, drafts) : h("div", { class: "vc-empty" }, (run.report?.outcome === "stopped" ? h("p", { class: "step-wait" }, "Every path was rejected, so the agent drafts nothing.") : waiting(ok ? "Drafting." : "Decide in Propose first."))),
-    "drafted by the AI from the engine's figures and the case's records; the audit log records who approved what.");
+  const draftEx = exhibit("5.1", run.report?.outcome === "stopped" ? "Nothing drafted: every path was rejected" : firstPending || !drafts.length ? "What the agent drafted, waiting for a person" : "What the agent drafted, decided by you", drafts.length ? h("div", { class: "drafts" }, drafts) : h("div", { class: "vc-empty" }, (run.report?.outcome === "stopped" ? h("p", { class: "step-wait" }, "Every path was rejected, so the agent drafts nothing.") : waiting(ok ? "Drafting." : "Decide in Propose first."))),
+    run.report?.outcome === "stopped" ? "the audit log, which records each path you rejected." : "drafted by the AI from the engine's figures and the case's records; the audit log records who approved what.");
   const body = [panel(AGENT, draftEx)];
   if (run.report) {
     body.push(panel(EVIDENCE, exhibit("5.2", "The report, ready to save or print", buildReport(run, world, ctx.scenario.title), "the run's audit log and the engine's figures; the summary is the AI's words.", { extra: "report-exhibit" })));
@@ -554,5 +554,6 @@ function prepareStep(run, ctx) {
       actions: [h("button", { type: "button", class: "vc-button", id: "btn-approve-draft", dataset: { dqNext: "" }, on: { click: () => handlers.onDraft(firstPending.action_id, "approved") } }, icon("check"), `Approve draft ${k} of ${run.drafts.length}`)]
     };
   } else turn = onwards(run, 5, ctx, ASK[5]);
-  return { claim, sub: "The agent drafts only what the approved path allows, and nothing leaves the page: a person approves each draft, and the audit log records it.", body, turn };
+  const sub = run.report?.outcome === "stopped" ? "With every path rejected, the agent drafts nothing. The audit log records each decision." : "The agent drafts only what the approved path allows, and nothing leaves the page: a person approves each draft, and the audit log records it.";
+  return { claim, sub, body, turn };
 }
