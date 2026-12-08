@@ -205,6 +205,21 @@ export function effectiveFigures(run) {
   const sibling = base ? run.options?.options?.find((o) => o.id === base)?.figures : null;
   const sourceEffort = base ? (sibling ? Math.max(0, (Number(f.effort_eur) || 0) - (Number(sibling.effort_eur) || 0)) : PARAMS.source_fix_days * PARAMS.day_rate_eur) : 0;
   if (fixDropped) { f.closed = 0; f.avoided_now_eur = 0; f.effort_eur = base ? sourceEffort : 0; }
+  else {
+    // Follow-ups count by the records of the ones the person approved (paths B and D): the expected
+    // closures, what they avoid now and the follow-up work scale with that share.
+    const ups = of(["follow_up"]).filter((d) => d.status !== "pending");
+    const recs = (d) => (Array.isArray(d.records) ? d.records.length : 0);
+    const all = ups.reduce((t, d) => t + recs(d), 0);
+    const kept = ups.filter((d) => d.status === "approved").reduce((t, d) => t + recs(d), 0);
+    if (all > 0 && kept < all && of(["follow_up"]).every((d) => d.status !== "pending")) {
+      const share = kept / all;
+      f.closed = Math.floor((Number(f.closed) || 0) * share);
+      f.avoided_now_eur = (Number(f.avoided_now_eur) || 0) * share;
+      const upEffort = Math.max(0, (Number(f.effort_eur) || 0) - sourceEffort);
+      f.effort_eur = sourceEffort + upEffort * share;
+    }
+  }
   if (preventDropped) { f.future_avoided_eur_per_year = 0; f.prevented_per_year = 0; f.effort_eur = Math.max(0, (Number(f.effort_eur) || 0) - sourceEffort); }
   return { f, fixDropped, preventDropped, id: ok.decision.option_id };
 }

@@ -276,7 +276,7 @@ function checkStep(run, ctx) {
   const n = alert?.exceptions ?? (scan ? scanFacts(world, scan).n : 0);
   const claim = alert ? claimOf(plainText(world, alert.title), `${int(alert.exceptions)} exceptions`) : ["The agent ", "tests a cause", " before it names one"];
   const story = panel(AGENT,
-    chain.length ? h("ol", { class: "chain" }, (chain.length > 6 ? [chain[0], ...chain.slice(-5)] : chain).map(([kind, label, text, ai]) => h("li", { dataset: { kind } },
+    chain.length ? h("ol", { class: "chain" }, chain.map(([kind, label, text, ai]) => h("li", { dataset: { kind } },
       h("span", { class: "chain-label" }, label, ai ? aiTag() : null),
       h("p", { class: "chain-text" }, text)))) : waiting("The agent is testing a cause."),
     !alert && run.status === "running" && run.waiting !== "review" && chain.length ? waiting("Still checking.") : null);
