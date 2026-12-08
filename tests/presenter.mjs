@@ -729,6 +729,26 @@ await runCase("print", async (c) => {
   await page.waitForSelector(".case-rows", { timeout: 15000 });
   ok(c, "the notice leaves once the review is decided", !(await page.locator("#banners .vc-alert").count()));
   await context.close();
+  // A link that replays a decision shows "not timed" in the time tile: the four key figures still sit on one row.
+  for (const q of ["?case=early-pay&step=5&path=A", "?case=early-pay&step=5&path=B", "?case=early-pay&step=4&path=B", "?case=unclassified&step=4&path=B"]) {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page, q);
+    await t.page.waitForFunction(() => document.querySelector("#kpi-time")?.textContent.includes("not timed") || document.querySelector(".review-table"), null, { timeout: 15000 });
+    const rows = await t.page.$$eval("[data-vc-kpi]", (e) => new Set(e.map((x) => Math.round(x.getBoundingClientRect().top))).size);
+    ok(c, `${q}: the key figures stay on one row at 1280`, rows === 1, `${rows} rows`);
+    await t.context.close();
+  }
+  // Rejecting a draft: the report's summary no longer states the plan's figures; the engine's table holds them.
+  {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page, "?case=early-pay&step=5&path=B");
+    await t.page.waitForSelector('.draft[data-status="pending"]', { timeout: 15000 });
+    await t.page.click('.draft[data-status="pending"] [data-action="reject"] >> nth=0');
+    await approveDrafts(t.page);
+    const text = await t.page.locator("#dq-report").innerText();
+    ok(c, "after a rejected draft the summary says so and states no planned saving", /You rejected one of its drafts, so the engine's figures in this report say what it now fixes and avoids\./.test(text) && !/It avoids €/.test(text), text.slice(0, 400));
+    await t.context.close();
+  }
 });
 
 await browser.close();

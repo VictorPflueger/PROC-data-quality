@@ -143,7 +143,7 @@ export function createKpis(root) {
     // Detection to decision
     const waited = oldest === null ? "starts with the scan" : oldest > 0 ? `oldest waited ${daysText(oldest)}` : "all found today";
     if (untimed && run.status !== "idle") {
-      set(tiles.time, { value: "not timed", unit: "", note: untimed === "replay" ? "your decision, replayed from the link" : "the link took the decision", state: "idle" });
+      set(tiles.time, { value: "not timed", unit: "", note: untimed === "replay" ? "replayed from the link" : "taken by the link", state: "idle" });
     } else if (scanWall !== null && scanWall !== undefined) {
       const end = decisionWall ?? now;
       set(tiles.time, {
