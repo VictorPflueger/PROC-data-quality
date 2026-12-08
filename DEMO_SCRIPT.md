@@ -1,6 +1,6 @@
 # Demo script: five minutes
 
-The default case, *Paying too early*, in Simulation. Every figure below is the engine's for that case, and the guide's talk track quotes the same ones from the page itself.
+Version 3.0.0. The default case, *Paying too early*, in Simulation. Every figure below is the engine's for that case; the guide's talk track quotes the same ones.
 
 ## Before you start
 
