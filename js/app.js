@@ -390,6 +390,8 @@ export async function initApp() {
       const wanted = String(params.get("path") || "").toUpperCase();
       const ids = (ev.payload.options || []).map((o) => o.id || o.path);
       const pick = ids.includes(wanted) ? wanted : ev.payload.recommended;
+      // Without a path in the link, the link itself picks the recommended path: the report says so.
+      if (!ids.includes(wanted)) state.run.decidedByLink = true;
       queueMicrotask(() => decide(pick, "approved"));
     }
     if (state.deepLink && state.run.reached >= state.deepLink) { state.step = state.deepLink; state.deepLink = null; syncUrl(); }

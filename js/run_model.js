@@ -5,6 +5,7 @@
 // Steps: 0 the tip, 1 Spot, 2 Check, 3 Calculate, 4 Propose, 5 Prepare.
 
 import { labelKind } from "./labels.js";
+import { PARAMS } from "./params.js";
 
 export const STEPS = Object.freeze([
   { n: 0, id: "tip", name: "The tip" },
@@ -198,7 +199,12 @@ export function effectiveFigures(run) {
   const allRejected = (list) => list.length > 0 && list.every((d) => d.status === "rejected");
   const fixDropped = allRejected(of(["change_request", "follow_up"]));
   const preventDropped = allRejected(of(["prevention"]));
-  if (fixDropped) { f.closed = 0; f.avoided_now_eur = 0; }
-  if (preventDropped) { f.future_avoided_eur_per_year = 0; f.prevented_per_year = 0; }
+  // The one-off cost counts only the work still going ahead: the source fix is the difference between a
+  // path with prevention (C, D) and its base path (A, B).
+  const base = { C: "A", D: "B" }[ok.decision.option_id];
+  const sibling = base ? run.options?.options?.find((o) => o.id === base)?.figures : null;
+  const sourceEffort = base ? (sibling ? Math.max(0, (Number(f.effort_eur) || 0) - (Number(sibling.effort_eur) || 0)) : PARAMS.source_fix_days * PARAMS.day_rate_eur) : 0;
+  if (fixDropped) { f.closed = 0; f.avoided_now_eur = 0; f.effort_eur = base ? sourceEffort : 0; }
+  if (preventDropped) { f.future_avoided_eur_per_year = 0; f.prevented_per_year = 0; f.effort_eur = Math.max(0, (Number(f.effort_eur) || 0) - sourceEffort); }
   return { f, fixDropped, preventDropped, id: ok.decision.option_id };
 }

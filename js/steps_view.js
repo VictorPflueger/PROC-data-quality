@@ -385,7 +385,7 @@ function calculateStep(run, ctx) {
     : [
       ["Orders affected", euro(c.spend_eur || 0), `on ${plural(c.n || 0, "record", "records")}`, false],
       ["If nothing changes", `about ${int(nothing.gains_per_year || 0)} a year`, "more exceptions like these", true],
-      ["Interest cost", euro(0), "this kind of error costs no financing", false],
+      ["Financing cost", euro(0), "this kind of error costs no financing", false],
       share14 !== null ? ["Fixed within 14 days today", pct1(share14), "how such exceptions close, from the exception log", false] : null
     ];
   const table = h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact cost-table" },
@@ -411,7 +411,7 @@ function optionCells(f, n) {
   const now = Number(f.avoided_now_eur) || 0;
   return {
     fixes: `${int(f.closed)} of ${int(n)} records${mass ? "" : ", expected"}`,
-    avoids: yearly > 0 && now > 0 ? `${euro(yearly)} a year and ${euro(now)} at once` : yearly > 0 ? `${euro(yearly)} a year` : now > 0 ? `${euro(now)} at once` : "no interest cost",
+    avoids: yearly > 0 && now > 0 ? `${euro(yearly)} a year and ${euro(now)} at once` : yearly > 0 ? `${euro(yearly)} a year` : now > 0 ? `${euro(now)} at once` : "no financing cost (none in this case)",
     prevents: Number(f.prevented_per_year) > 0 ? `about ${int(f.prevented_per_year)} a year, from day ${int(f.prevents_after_days || 0)} after approval` : "nothing new",
     costs: `${euro(f.effort_eur || 0)} one-off; ${mass ? "lines corrected in" : "follow-ups over"} ${plural(f.days || 0, "day", "days")}`
   };
@@ -497,7 +497,7 @@ function proposeStep(run, ctx) {
       actions: rec && !rejected.has(rec.id) ? [h("button", { type: "button", class: "vc-button", id: "btn-decide", dataset: { dqNext: "" }, on: { click: () => handlers.onDecide(rec.id, "approved") } }, icon("check"), `Approve path ${rec.id}`)] : []
     };
   } else if ((ok || run.report) && reachable(run, 5)) {
-    turn = { ask: ok ? ASK[4] : "Every path was rejected.", actions: [nextButton(4, ctx, ok ? NEXT[4] : "Next: the report")] };
+    turn = { ask: ok ? (ok.nothing ? "Watch the figures top right. Next, the risk memo that records your reason." : ASK[4]) : "Every path was rejected.", actions: [nextButton(4, ctx, ok ? NEXT[4] : "Next: the report")] };
   } else if (ok && run.status === "running") turn = { ask: "The agent is drafting.", actions: [] };
   else turn = onwards(run, 4, ctx, ASK[4]);
   return { claim, sub: "Each fix stands next to doing nothing. A person decides, not the AI.", body, turn, single: true };
