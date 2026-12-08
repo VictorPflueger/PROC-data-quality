@@ -35,7 +35,7 @@ import { APP_ROOT, launchBrowser, serveStatic, outDir, NETWORK_NOISE, ONLY, REQU
 import { expectedRun, approvedFigures } from "./lib/expected.mjs";
 import { loadData } from "./lib/turns.mjs";
 
-const CASES = ["steps", "advance", "kpis", "cases", "paths", "lean", "guide", "layout"];
+const CASES = ["steps", "advance", "kpis", "cases", "paths", "lean", "guide", "layout", "print"];
 const chosen = ONLY.length ? CASES.filter((c) => ONLY.includes(c)) : CASES;
 const OUT = await outDir("presenter");
 const data = await loadData();
@@ -688,6 +688,47 @@ await runCase("layout", async (c) => {
       await context.close();
     }
   }
+});
+
+// ---- print -------------------------------------------------------------------------------------------
+// The saved report: each of its pages fits one A4 landscape sheet in every case, so the PDF has exactly as
+// many pages as the report has sections and no sheet carries only an overflow. And the notice a link shows
+// when it reopens the review sits in the page's flow: it covers neither the claim nor a key figure, and it
+// leaves once the review is decided.
+await runCase("print", async (c) => {
+  for (const cs of ["early-pay", "duplicate", "onboarding", "requester", "punchout", "unclassified"]) {
+    const { page, context } = await newPage({ width: 1280, height: 720 });
+    await open(page, `?case=${cs}`);
+    await page.click("#btn-start");
+    if (cs === "unclassified") await confirmReviewIfAny(page);
+    await goStep(page, 4);
+    await page.waitForSelector(`${REC} [data-action="approve"]:not([disabled])`, { timeout: 10000 });
+    await page.click(`${REC} [data-action="approve"]`);
+    await page.waitForSelector("#btn-cta", { timeout: 5000 });
+    await goStep(page, 5);
+    await approveDrafts(page);
+    const sections = await page.locator("#dq-report .vc-report__page").count();
+    await page.evaluate(() => window.Vici.report.prepare(document.getElementById("dq-report")));
+    await page.emulateMedia({ media: "print" });
+    const pdf = (await page.pdf({ preferCSSPageSize: true, printBackground: true })).toString("latin1");
+    const pages = (pdf.match(/\/Type\s*\/Page(?!s)/g) || []).length;
+    ok(c, `${cs}: the PDF has one sheet per report page`, pages === sections, `${pages} sheets for ${sections} pages`);
+    await context.close();
+  }
+  const { page, context } = await newPage({ width: 1280, height: 720 });
+  await open(page, "?case=unclassified&step=5");
+  await page.waitForSelector("#banners .vc-alert", { timeout: 10000 });
+  const overlap = await page.evaluate(() => {
+    const b = document.querySelector("#banners .vc-alert").getBoundingClientRect();
+    const hit = (e) => { const r = e.getBoundingClientRect(); return r.width && r.left < b.right && r.right > b.left && r.top < b.bottom && r.bottom > b.top; };
+    return [...document.querySelectorAll("#claim, [data-vc-kpi]")].filter(hit).map((e) => e.id || e.dataset.vcKpi);
+  });
+  ok(c, "the link's review notice covers neither the claim nor a key figure", !overlap.length, overlap.join(", "));
+  await page.click("#btn-review-all");
+  await page.click("#btn-review-confirm");
+  await page.waitForSelector(".case-rows", { timeout: 15000 });
+  ok(c, "the notice leaves once the review is decided", !(await page.locator("#banners .vc-alert").count()));
+  await context.close();
 });
 
 await browser.close();

@@ -1,5 +1,5 @@
 // The run's report as a Vici 2.0 report (vc-report): a cover with the case, the mode and the date, a page with
-// the agent's summary, a page with every decision and who made it, and the byline at the end. It prints alone
+// the engine's figures, a page with the agent's summary, a page with every decision and who made it, and the byline at the end. It prints alone
 // as a deck on A4 landscape through Vici.report.print and leaves as an HTML file of its own through
 // Vici.report.html (js/app.js). The summary is the AI's words and carries its mark; every figure in it passed
 // the figure audit, and the decisions come from the run's events, never from the agent.
@@ -54,8 +54,8 @@ function engineRows(run, world) {
     const eff = effectiveFigures(run);
     const f = eff ? eff.f : ok.option?.figures || {};
     rows.push([run.decidedByLink ? "The decision, taken by the link" : "Your decision", `Path ${ok.decision.option_id}: ${plainText(world, ok.option?.title || "")}`]);
-    if (eff?.fixDropped) rows.push(["Its correction", "draft rejected by you, so no record is fixed"]);
-    if (eff?.preventDropped) rows.push(["Its prevention", "draft rejected by you, so new cases keep coming"]);
+    if (eff?.fixDropped) rows.push(["Its correction", "rejected by you, so no record is fixed"]);
+    if (eff?.preventDropped) rows.push(["Its prevention", "rejected by you, so new cases keep coming"]);
     rows.push(["Records it fixes", `${int(f.closed || 0)} of ${int(n)}`]);
     rows.push(["One-off cost", euro(f.effort_eur || 0)]);
     if (atStake > 0) rows.push(["Still at stake after it", `${euro(Math.max(0, atStake - Math.min(atStake, Number(f.future_avoided_eur_per_year) || 0)))} a year`]);
@@ -77,7 +77,7 @@ export function buildReport(run, world, caseTitle = "The case") {
   // Every path the person turned down, the recommended one marked, before the one they approved.
   const recId = run.options?.options?.find((o) => o.recommended)?.id;
   for (const d of run.decisions.filter((x) => x.decision === "rejected")) rows.push([`Path ${d.option_id}${d.option_id === recId ? ", the agent's recommendation" : ""}`, "Rejected", "You"]);
-  rows.push(["The decision", decision, run.decidedByLink ? "The link (it opened on the report and took the recommended path)" : run.replayedFromLink ? "You, replayed from the link" : "You"]);
+  rows.push(["The decision", decision, run.decidedByLink ? "The link (it opened past the decision and took the recommended path)" : run.replayedFromLink ? "You, replayed from the link" : "You"]);
   for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}${d.recipient ? `, to ${plainText(world, d.recipient)}` : ""}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
   const id = "dq-report";
   const article = h("article", {
@@ -94,15 +94,16 @@ export function buildReport(run, world, caseTitle = "The case") {
       h("dl", { class: "vc-report__meta" },
         h("dt", {}, "Date"), h("dd", {}, date),
         h("dt", {}, "Mode"), h("dd", {}, live ? `Live, Claude ${run.model || ""}`.trim() : "Simulation, a scripted run of the agent"),
-        h("dt", {}, "Company"), h("dd", {}, "GlobalCorp SE, fictional"),
-        h("dt", {}, "Language"), h("dd", {}, "English"))),
-    h("section", { class: "vc-report__page", "aria-labelledby": `${id}-summary` },
-      h("h3", { id: `${id}-summary` }, "The engine's figures and the agent's summary"),
-      engineRows(run, world).length ? h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact" },
+        h("dt", {}, "Company"), h("dd", {}, "GlobalCorp SE, fictional"))),
+    engineRows(run, world).length ? h("section", { class: "vc-report__page", "aria-labelledby": `${id}-engine` },
+      h("h3", { id: `${id}-engine` }, "The engine's figures"),
+      h("div", { class: "vc-table-wrap" }, h("table", { class: "vc-table vc-table--compact" },
         h("caption", {}, "Worked out by the rule engine, not the AI"),
-        h("tbody", {}, engineRows(run, world).map(([a, b]) => h("tr", {}, h("th", { scope: "row" }, a), h("td", {}, b)))))) : null,
+        h("tbody", {}, engineRows(run, world).map(([a, b]) => h("tr", {}, h("th", { scope: "row" }, a), h("td", {}, b))))))) : null,
+    h("section", { class: "vc-report__page", "aria-labelledby": `${id}-summary` },
+      h("h3", { id: `${id}-summary` }, "The agent's summary"),
       h("p", { class: "vc-cluster vc-cluster--sm" }, h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "Written by the AI; every figure checked against the engine's")),
-      run.drafts.some((d) => d.status === "rejected") ? h("p", { class: "vc-help" }, "The agent planned for every draft; you rejected at least one, so where its summary and the engine's table above differ, the table counts.") : null,
+      run.drafts.some((d) => d.status === "rejected") ? h("p", { class: "vc-help" }, "The agent planned for every draft; you rejected at least one, so where this summary and the engine's figures on the page before differ, the engine's figures count.") : null,
       summary(plainText(world, run.report?.markdown || ""))),
     h("section", { class: "vc-report__page", "aria-labelledby": `${id}-decisions` },
       h("h3", { id: `${id}-decisions` }, "Who decided what"),

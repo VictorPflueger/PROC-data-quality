@@ -404,8 +404,10 @@ export async function initApp() {
     // A link cannot redo a review of AI suggestions: it stops there and says so.
     if (state.deepLink && state.deepLink > 2 && state.run.waiting === "review" && state.run.mode === "simulation") {
       state.step = 2; state.deepLink = null; state.linkDecision = null; syncUrl();
-      showBanner({ level: "info", text: "The link reopened the review of the AI's suggestions. Decide them again to go on; the link cannot make that review for you.", timeout: 0 });
+      state.reviewBanner = showBanner({ level: "info", text: "The link reopened the review of the AI's suggestions. Decide them again to go on; the link cannot make that review for you.", timeout: 0 });
     }
+    // Once the review is decided, the notice that asked for it has done its job.
+    if (state.reviewBanner && state.run.review?.decision) { state.reviewBanner.remove(); state.reviewBanner = null; }
     if (state.deepLink && state.run.reached >= state.deepLink) { state.step = state.deepLink; state.deepLink = null; syncUrl(); }
     // Live too, the page never moves by itself: when the agent reaches the next step, the step's Next
     // button appears and the presenter moves on.

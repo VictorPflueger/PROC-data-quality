@@ -94,7 +94,7 @@ export function createKpis(root) {
     const atStake = nothing ? Number(nothing.gains_cost_eur_per_year) || 0 : pre?.atStake ?? null;
     const gains = nothing ? Number(nothing.gains_per_year) || 0 : pre?.gains ?? null;
     // A case with no financing cost still grows: the note says by how much, so €0 does not read as "worth nothing".
-    const zeroNote = gains > 0 ? `no financing cost; grows by about ${int(gains)} a year` : "no financing cost in this case";
+    const zeroNote = gains > 0 ? `no financing cost; about ${int(gains)} new exceptions a year` : "no financing cost in this case";
     const ok = approved(run);
     // A path whose every draft the person rejected changes nothing: the figures go back to the case's own.
     const eff = effectiveFigures(run);

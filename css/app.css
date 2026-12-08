@@ -98,8 +98,11 @@
 .report-exhibit .vc-report { max-height: none; }
 
 /* ---- banners and the boot screen -------------------------------------------------------------------- */
-.banner-stack { position: fixed; inset-inline: 0; top: 4.5rem; z-index: var(--vc-z-toast); display: grid; justify-items: center; gap: var(--vc-space-2); padding-inline: var(--vc-space-4); pointer-events: none; }
-.banner-stack .vc-alert { pointer-events: auto; width: min(760px, 100%); box-shadow: var(--vc-shadow-lg); background: var(--vc-surface-raised); }
+/* Notices sit in the page's flow above the claim, so they push the step down rather than cover it. */
+.banner-stack { display: grid; justify-items: center; gap: var(--vc-space-2); padding-block-end: var(--vc-space-3); }
+.banner-stack:empty { display: none; }
+.vc-screen__main:has(> .banner-stack:not(:empty)) { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.banner-stack .vc-alert { width: min(760px, 100%); background: var(--vc-surface-raised); }
 .live-msg:empty { display: none; }
 .live-msg[data-tone="error"] { color: var(--vc-danger-text); }
 
