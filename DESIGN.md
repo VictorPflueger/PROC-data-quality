@@ -13,7 +13,7 @@ Each step makes one claim in its title, in plain words, with the engine's figure
 - **The exhibits** (`vc-exhibit`), numbered by step (*Exhibit 4.1*), each with one point marked (`is-point`) and its source.
 - **Your turn** (`vc-turn`, a region): what happens next, and the one button that does it (*Approve path C*). After six quiet seconds it carries `vc-attention`.
 - **The foot**: the byline, and a line saying the data are fictional.
-- **Nothing moves on by itself**: no Play, no countdown, no ticking clock, in a simulation or a live run. After six idle seconds Vici's attention ring marks the one button that moves on; it moves nothing.
+- **Nothing moves on by itself**: no Play, no countdown, no ticking clock. After six idle seconds a ring marks the button that moves on.
 
 No page scrolling at 1920 × 1080 or 1280 × 720; long lists scroll inside their panel. The address follows the presenter (`?case=…&step=…`).
 

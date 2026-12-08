@@ -35,7 +35,7 @@ Top right, beside each claim, they answer first: before anything runs, they show
 ## Presenting it
 
 - **The guide.** *How it works* opens once per tab and ends in the five-minute talk track. `?guide=present` opens it there; `?guide=0` keeps it closed.
-- **Nothing moves on by itself**, in a simulation or a live run: no step opens and no figure changes without a click (after six idle seconds a ring only marks the button that moves on). *Your turn*, under the exhibits, says what happens next and holds the one button that does it (*Next: find the cause*, *Approve path C*). The stepper in the band, the arrow keys and a clicker move between steps too.
+- **Nothing moves on by itself**: no step opens and no figure changes without a click. *Your turn*, under the exhibits, says what happens next and holds the one button that does it (*Next: find the cause*, *Approve path C*). The stepper in the band, the arrow keys and a clicker move between steps too.
 - **Each step is an exhibit**: a claim with its figure highlighted, numbered exhibits with their source, the key figures beside the claim.
 - **Deep links.** `?case=early-pay&step=4` opens a case on its decision. Cases: `early-pay` (default), `punchout`, `unclassified`, `requester`, `onboarding`, `duplicate`.
 - **The script.** [DEMO_SCRIPT.md](DEMO_SCRIPT.md) has what to say, step by step, and the questions that will come.
