@@ -554,6 +554,6 @@ function prepareStep(run, ctx) {
       actions: [h("button", { type: "button", class: "vc-button", id: "btn-approve-draft", dataset: { dqNext: "" }, on: { click: () => handlers.onDraft(firstPending.action_id, "approved") } }, icon("check"), `Approve draft ${k} of ${run.drafts.length}`)]
     };
   } else turn = onwards(run, 5, ctx, ASK[5]);
-  const sub = run.report?.outcome === "stopped" ? "With every path rejected, the agent drafts nothing. The audit log records each decision." : "The agent drafts only what the approved path allows, and nothing leaves the page: a person approves each draft, and the audit log records it.";
+  const sub = run.report?.outcome === "stopped" ? "With every path rejected, the agent drafts nothing. The audit log records each decision." : approved(run)?.nothing ? "With the risk accepted, the agent drafts only the memo that records it, and nothing leaves the page: a person approves it, and the audit log records it." : "The agent drafts only what the approved path allows, and nothing leaves the page: a person approves each draft, and the audit log records it.";
   return { claim, sub, body, turn };
 }

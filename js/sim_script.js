@@ -91,6 +91,8 @@ export async function runScript(script, { world, toolbox, hooks = {} }) {
       // The script's report states what the path fixes as planned. Once the person has rejected some of
       // its drafts that plan no longer holds, so the report's decision line says so and leaves the
       // figures to the engine's table instead of stating the plan's.
+      // On the accepted risk, a rejected memo means nothing records the decision: the report says so.
+      if (path === "nothing" && decided.rejected > 0) markdown = markdown.replace(/the risk is accepted and recorded in a memo/g, "the risk is accepted, though you rejected the memo that would record it");
       if (path !== "nothing" && decided.rejected > 0) {
         const decision = /(\*\*Decision:\*\* path \{\{approved\.path\}\}, \{\{approved\.title\}\}): approved, re-scan pending\.[^\n]*/;
         markdown = markdown.replace(decision, decided.approved === 0

@@ -738,6 +738,21 @@ await runCase("print", async (c) => {
     ok(c, `${q}: the key figures stay on one row at 1280`, rows === 1, `${rows} rows`);
     await t.context.close();
   }
+  // The accepted risk with its memo rejected: the report neither claims a memo nor calls it a costed fix.
+  for (const cs of ["early-pay", "punchout"]) {
+    const t = await newPage({ width: 1280, height: 720 });
+    await open(t.page, `?case=${cs}&step=4`);
+    await t.page.waitForSelector("#nothing-reason:not([disabled])", { timeout: 10000 });
+    await t.page.fill("#nothing-reason", "Lower priority this quarter.");
+    await t.page.click('th[data-path="nothing"] [data-action="accept"]');
+    await t.page.waitForSelector("#btn-cta", { timeout: 5000 });
+    await goStep(t.page, 5);
+    await t.page.click('.draft[data-status="pending"] [data-action="reject"] >> nth=0');
+    await t.page.waitForSelector("#dq-report", { timeout: 15000 });
+    const text = await t.page.locator("#dq-report").innerText();
+    ok(c, `${cs}: risk accepted, memo rejected: the report says no memo records it and calls it a decision`, /though you rejected the memo that would record it/.test(text) && !/recorded in a memo/.test(text) && /from a tip to a decision/i.test(text) && !/costed fix/.test(text), text.slice(0, 300));
+    await t.context.close();
+  }
   // Rejecting a draft: the report's summary no longer states the plan's figures; the engine's table holds them.
   {
     const t = await newPage({ width: 1280, height: 720 });

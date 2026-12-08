@@ -86,7 +86,7 @@ export function buildReport(run, world, caseTitle = "The case") {
     h("section", { class: "vc-report__page vc-report__cover", "aria-labelledby": `${id}-title` },
       h("p", { class: "vc-report__brand" }, icon("check"), APP.name),
       h("div", { class: "vc-report__heading" },
-        h("h2", { class: "vc-report__title", id: `${id}-title` }, /[?!]$/.test(caseTitle) ? `${caseTitle} From a tip to ${run.drafts.length ? "a costed fix" : "a decision"}` : `${caseTitle}: from a tip to ${run.drafts.length ? "a costed fix" : "a decision"}`),
+        h("h2", { class: "vc-report__title", id: `${id}-title` }, /[?!]$/.test(caseTitle) ? `${caseTitle} From a tip to ${ok && !ok.nothing ? "a costed fix" : "a decision"}` : `${caseTitle}: from a tip to ${ok && !ok.nothing ? "a costed fix" : "a decision"}`),
         h("p", { class: "vc-report__subtitle" }, "What the agent found, what it costs and what a person decided. Nothing was sent."),
         h("p", { class: "vc-cluster vc-cluster--sm" },
           h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "AI-generated summary for discussion"),
