@@ -18,11 +18,14 @@ The page was rebuilt on Vici 2.0 at ViciDesign `bc5a0e6` (TECH_NOTES section 9.5
 
 ## Partner review
 
-Eleven cold partner reviews ran, each by a reviewer who had not seen the page, at 1280 × 720 in both themes and over all six cases. Each round's fixes are one commit on the branch, named after the round.
+Nineteen cold partner reviews ran, each by a reviewer who had not seen the page, at 1280 × 720 in both themes and over all six cases. Each round's fixes are one commit on the branch, named after the round.
 
 - Rounds 1 to 3: raw markdown in a draft, two read counts, the report without the headline figure, a bar that hid the report, the cost of paying early split into paid and avoidable.
 - Rounds 4 to 6: the other five cases (scan totals named as the scan's, absent paths explained, record keys and codes by name, British spelling).
 - Rounds 7 to 11: decisions off the happy path (a rejected path is never the bar's action; Approve the rest keeps rejections; a reload keeps the approved path; rejected drafts take their effect, and their cost, out of the figures and the report; a decision the link took says so; a risk reason with a number no longer stops the run).
+- Rounds 12 to 15: notices on a solid surface and in the page's flow, the Check chain shown whole, rejected follow-ups taking their records and savings out of the figures, the report's engine figures on a sheet of their own so every PDF sheet holds one page.
+- Rounds 16 to 18: the report's summary no longer states the plan's figures after a rejected draft; key figures on one row on replayed links; an accepted risk whose memo is rejected is not called recorded; the decision clock stops when every path is rejected.
+- Round 19: ready, with an empty fix list.
 
 ### Answered, not changed
 
@@ -36,4 +39,6 @@ The One Thing: from one sentence of a tip, the agent finds 23 wrongly termed ord
 
 Keep: the byline; the talk track; the four key figures, which follow every decision; the Check chain; the options next to Do nothing; the report and audit log; the dark theme.
 
-Verdict: pending the final round (see the PR).
+Verdict: **ready** (round 19, on commit `ee2f0cd`), Fix list empty.
+
+Taste left for later, none of it a defect: in the duplicate case a partly rejected follow-up rounds its records down (1 × 5/6 shows 0 of 6); a reload after every path is rejected reopens the decision; the requester case's Check headline wraps to four lines at 1280; "Next: the drafts" when one memo follows; "Sept" beside "Oct" in dates.
