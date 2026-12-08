@@ -74,6 +74,9 @@ export function buildReport(run, world, caseTitle = "The case") {
     const d = run.review.decision.decisions || [];
     rows.push(["Review of the AI's suggestions", `${d.filter((x) => x.decision === "approved").length} of ${d.length} approved`, "You"]);
   }
+  // Every path the person turned down, the recommended one marked, before the one they approved.
+  const recId = run.options?.options?.find((o) => o.recommended)?.id;
+  for (const d of run.decisions.filter((x) => x.decision === "rejected")) rows.push([`Path ${d.option_id}${d.option_id === recId ? ", the agent's recommendation" : ""}`, "Rejected", "You"]);
   rows.push(["The decision", decision, "You"]);
   for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}${d.recipient ? `, to ${plainText(world, d.recipient)}` : ""}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
   const id = "dq-report";
@@ -99,6 +102,7 @@ export function buildReport(run, world, caseTitle = "The case") {
         h("caption", {}, "Worked out by the rule engine, not the AI"),
         h("tbody", {}, engineRows(run, world).map(([a, b]) => h("tr", {}, h("th", { scope: "row" }, a), h("td", {}, b)))))) : null,
       h("p", { class: "vc-cluster vc-cluster--sm" }, h("span", { class: "vc-tag vc-tag--feature" }, icon("sparkle"), "Written by the AI; every figure checked against the engine's")),
+      run.drafts.some((d) => d.status === "rejected") ? h("p", { class: "vc-help" }, "The agent planned for every draft; you rejected at least one, so where its summary and the engine's table above differ, the table counts.") : null,
       summary(plainText(world, run.report?.markdown || ""))),
     h("section", { class: "vc-report__page", "aria-labelledby": `${id}-decisions` },
       h("h3", { id: `${id}-decisions` }, "Who decided what"),

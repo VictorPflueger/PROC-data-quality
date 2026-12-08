@@ -377,9 +377,9 @@ function calculateStep(run, ctx) {
   const share14 = hist?.closure_14d?.share ?? c.share14 ?? null;
   const rows = financing
     ? [
-      ["Financing cost of paying early", euro(E), `on the case's ${plural(c.n || 0, "record", "records")}: ${euro(Math.max(0, E - (Number(c.unpaid_cost_eur) || 0)))} already paid, which no fix gets back`, false],
+      ["Financing cost of paying early", euro(E), `on the case's ${plural(c.n || 0, "record", "records")}: ${euro(Math.max(0, E - (Number(c.unpaid_cost_eur) || 0)))} already paid, which no fix gets back`, true],
       ["Still avoidable", euro(c.unpaid_cost_eur || 0), "the part on lines not yet paid", false],
-      ["If nothing changes", `${euro(nothing.gains_cost_eur_per_year || 0)} a year`, `about ${int(nothing.gains_per_year || 0)} new records like these a year at the rate of recent months, each costing what the case's records cost on average`, true],
+      ["If nothing changes", `${euro(nothing.gains_cost_eur_per_year || 0)} a year`, `about ${int(nothing.gains_per_year || 0)} new records like these a year at the rate of recent months, each costing what the case's records cost on average`, false],
       ["Orders affected", euro(c.spend_eur || 0), `on ${plural(c.n || 0, "record", "records")}`, false]
     ]
     : [
@@ -439,7 +439,7 @@ function proposeStep(run, ctx) {
   const cols = o.options.map((opt) => ({
     id: opt.id, title: plainText(world, opt.title), desc: plainText(world, opt.description), rec: !!opt.recommended,
     risk: opt.residual_risk ? plainText(world, opt.residual_risk) : "", cells: optionCells(opt.figures || {}, n),
-    status: ok ? (ok.decision.option_id === opt.id ? "approved" : "closed") : rejected.has(opt.id) ? "rejected" : ""
+    status: ok ? (ok.decision.option_id === opt.id ? "approved" : rejected.has(opt.id) ? "rejected" : "closed") : rejected.has(opt.id) ? "rejected" : ""
   }));
   cols.push({
     id: "nothing", title: "Do nothing", desc: plainText(world, o.nothing?.note || "The exceptions stay open."), rec: false, risk: "",

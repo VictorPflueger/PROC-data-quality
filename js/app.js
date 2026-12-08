@@ -371,6 +371,7 @@ export async function initApp() {
       option_id: optionId, option_label: optionId === "nothing" ? "Do nothing (accept the risk)" : `${optionId}: ${opt?.title || ""}`,
       options_seq: o.options_seq, decision, by: "user", ...(note ? { note } : {})
     });
+    if (!state.deepLink) syncUrl(); // the link carries the decision at once, so a reload keeps it
   }
 
   // ---- run events -------------------------------------------------------------------------------------
