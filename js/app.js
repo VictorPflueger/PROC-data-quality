@@ -219,7 +219,7 @@ export async function initApp() {
   };
 
   function renderKpis() {
-    kpis.render(state.run, { world, preview: state.previews.get(state.scenarioId) || null, estimate: state.estimate, scanWall: state.scanWall, decisionWall: state.decisionWall, untimed: !!state.untimed, now: performance.now() });
+    kpis.render(state.run, { world, preview: state.previews.get(state.scenarioId) || null, estimate: state.estimate, scanWall: state.scanWall, decisionWall: state.decisionWall, untimed: state.untimed || false, now: performance.now() });
   }
 
   // ---- attention: where the page waits for the person -------------------------------------------------
@@ -279,7 +279,7 @@ export async function initApp() {
     const refused = !ok?.option && (ok?.nothing || state.run.decisions.some((d) => d.decision === "rejected"));
     const step = refused ? Math.min(state.step, 4) : state.step;
     if (step > 0) u.searchParams.set("step", String(step)); else u.searchParams.delete("step");
-    if (ok && !ok.nothing) u.searchParams.set("path", ok.decision.option_id); else u.searchParams.delete("path");
+    if (ok && !ok.nothing) u.searchParams.set("path", ok.decision.option_id); else if (!state.linkDecision) u.searchParams.delete("path");
     history.replaceState(null, "", u);
   }
 
@@ -339,6 +339,10 @@ export async function initApp() {
     state.step = Math.max(1, Math.min(toStep, 5));
     state.deepLink = state.step > 1 ? state.step : null;
     state.untimed = false; // set once a link takes the decision itself (below)
+    // What the link decides once the options are on screen: the path it carries (from Propose on), or the
+    // recommended path for a link to Prepare without one. Read once, at the start of this run.
+    const linkPath = String(params.get("path") || "").toUpperCase();
+    state.linkDecision = mode === "simulation" && state.step >= 4 && linkPath ? linkPath : mode === "simulation" && state.step >= 5 ? "recommended" : null;
     bus.emit("run_start", {
       run_id, mode, entry: "scenario", title: `Case ${sc.n}: ${sc.title}`, scenario_id: sc.id, tip: sc.tip,
       params: { ...PARAMS }, params_changed: [],
@@ -385,19 +389,21 @@ export async function initApp() {
     if (ev.type === "run_end" && ["error", "incomplete", "aborted"].includes(ev.payload?.status) && !/Reset by the presenter/.test(ev.payload?.reason || "")) {
       showBanner({ level: ev.payload.status === "error" ? "error" : "warn", title: ev.payload.status === "aborted" ? "Run stopped" : "The run ended early", text: ev.payload.reason || "The agent did not finish the workflow." });
     }
-    // A deep link (?step=5) takes the recommended path once the options are on screen.
-    if (state.deepLink && state.deepLink >= 5 && ev.type === "options" && state.run.mode === "simulation") {
-      const wanted = String(params.get("path") || "").toUpperCase();
+    // A deep link replays the path it carries (?step=4&path=C, after a reload on Propose too); a link to
+    // Prepare without one takes the recommended path.
+    if (state.linkDecision && ev.type === "options" && state.run.mode === "simulation") {
+      const wanted = state.linkDecision;
+      state.linkDecision = null;
       const ids = (ev.payload.options || []).map((o) => o.id || o.path);
       const pick = ids.includes(wanted) ? wanted : ev.payload.recommended;
       // Without a path in the link, the link itself picks the recommended path: the report says so.
-      if (!ids.includes(wanted)) state.run.decidedByLink = true;
-      state.untimed = true; // the link took the decision, so no wait is timed
+      if (!ids.includes(wanted)) state.run.decidedByLink = true; else state.run.replayedFromLink = true;
+      state.untimed = state.run.decidedByLink ? "link" : "replay"; // no wait is timed on a replayed decision
       queueMicrotask(() => decide(pick, "approved"));
     }
     // A link cannot redo a review of AI suggestions: it stops there and says so.
     if (state.deepLink && state.deepLink > 2 && state.run.waiting === "review" && state.run.mode === "simulation") {
-      state.step = 2; state.deepLink = null; syncUrl();
+      state.step = 2; state.deepLink = null; state.linkDecision = null; syncUrl();
       showBanner({ level: "info", text: "The link reopened the review of the AI's suggestions. Decide them again to go on; the link cannot make that review for you.", timeout: 0 });
     }
     if (state.deepLink && state.run.reached >= state.deepLink) { state.step = state.deepLink; state.deepLink = null; syncUrl(); }
@@ -502,7 +508,7 @@ export async function initApp() {
 export function showBanner({ level = "info", title = "", text = "", timeout = level === "error" ? 0 : 9000 } = {}) {
   const stack = document.getElementById("banners");
   if (!stack) return null;
-  const tone = level === "error" ? "vc-alert--danger" : level === "warn" ? "vc-alert--warning" : "";
+  const tone = level === "error" ? "vc-alert--danger" : level === "warn" ? "vc-alert--warning" : "vc-alert--neutral";
   const close = h("button", { class: "vc-icon-button", type: "button", "aria-label": "Dismiss" }, h("span", { class: "vc-icon vc-icon--close", "aria-hidden": "true" }));
   const el = h("div", { class: ["vc-alert", tone], role: level === "error" ? "alert" : "status" },
     h("span", { class: `vc-icon vc-icon--${level === "info" ? "info" : "warning"}`, "aria-hidden": "true" }),

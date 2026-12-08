@@ -157,3 +157,7 @@
 .facts-note, .options-absent { margin: var(--vc-space-2) 0; color: var(--vc-text-muted); font-size: var(--vc-font-size-sm); }
 /* A long claim keeps at least half the head's width; the key figures wrap their notes instead. */
 @media (min-width: 64rem) { .vc-screen__head { grid-template-columns: minmax(26rem, 1fr) auto; } .vc-screen__head .vc-stat__note { display: block; max-width: 11rem; } }
+
+/* A draft's full text scrolls inside its card on a phone, never the page. */
+.drafts, .draft, .draft details { min-width: 0; }
+.draft .md { overflow-x: auto; }

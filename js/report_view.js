@@ -77,7 +77,7 @@ export function buildReport(run, world, caseTitle = "The case") {
   // Every path the person turned down, the recommended one marked, before the one they approved.
   const recId = run.options?.options?.find((o) => o.recommended)?.id;
   for (const d of run.decisions.filter((x) => x.decision === "rejected")) rows.push([`Path ${d.option_id}${d.option_id === recId ? ", the agent's recommendation" : ""}`, "Rejected", "You"]);
-  rows.push(["The decision", decision, run.decidedByLink ? "The link (it opened on the report and took the recommended path)" : "You"]);
+  rows.push(["The decision", decision, run.decidedByLink ? "The link (it opened on the report and took the recommended path)" : run.replayedFromLink ? "You, replayed from the link" : "You"]);
   for (const d of run.drafts) rows.push([KIND_LABELS[d.kind] || "Draft", `${plainText(world, d.subject)}${d.recipient ? `, to ${plainText(world, d.recipient)}` : ""}: ${d.status === "approved" ? "approved, not sent" : d.status === "rejected" ? "rejected" : "not decided"}`, d.status === "pending" ? "Nobody yet" : "You"]);
   const id = "dq-report";
   const article = h("article", {
