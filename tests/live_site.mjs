@@ -3,9 +3,10 @@
 // after every Pages build; it can also be run by hand.
 //   files   index.html, the config, the engine, the tools, the world and the scripts as served equal
 //           this checkout (Pages caches for up to ten minutes, so it retries for up to twelve)
-//   run     the default case (Paying too early) in Simulation to the end: rule DQ-07 in danger with
-//           its 21 exceptions, the recommended fix path approved and Records fixed labelled as a
-//           projection, the drafts approved, "Done. Nothing was sent."; no page error, nothing loaded
+//   run     the default case (Paying too early) in Simulation to the end, on Vici 2.0's screen: the scan's
+//           table shows rule DQ-07 in danger with its 21 open exceptions, the recommended fix path approved
+//           and Records fixed labelled as a projection, the drafts approved, the claim "Done: ... Nothing
+//           was sent" with the report; no page error, nothing loaded
 //           from another host (up to three runs a minute apart, for a deployment the CDN is still
 //           taking up)
 // With --serve the same checks run against this checkout served locally (the files then match by
@@ -61,25 +62,26 @@ async function simulationRun() {
     await page.goto(`${URL_BASE}${NO_GUIDE}`, { waitUntil: "load" });
     await page.waitForSelector('html[data-boot="ready"]', { timeout: 30000 });
     await page.click("#btn-start");
-    await page.waitForSelector('.hex[data-rule="DQ-07"][data-state="danger"]', { timeout: 60000 });
-    const cell = await page.$eval('.hex[data-rule="DQ-07"]', (e) => `${e.dataset.state} ${e.querySelector(".hex-n").textContent}`);
-    if (cell !== "danger 21") found.push(`rule DQ-07 reads "${cell}"`);
-    await page.click('.stepbar .vc-step__button[data-step="4"]');
-    await page.click('.opt[data-recommended="true"] [data-action="approve"]');
+    await page.waitForSelector('#stage tr[data-rule="DQ-07"] td[data-tone="danger"]', { timeout: 60000 });
+    const cell = (await page.$eval('#stage tr[data-rule="DQ-07"] td.vc-num', (e) => e.textContent)).trim();
+    if (cell !== "21 open") found.push(`rule DQ-07 reads "${cell}"`);
+    await page.click('#steps .vc-step__button[data-step="4"]');
+    await page.waitForSelector('th[data-recommended="true"] [data-action="approve"]:not([disabled])', { timeout: 60000 });
+    await page.click('th[data-recommended="true"] [data-action="approve"]');
     // The key figures redraw on the next animation frame: wait for it before reading them.
-    await page.waitForFunction(() => /^projected/.test(document.querySelector("#kpi-fixed .kpi-note")?.textContent.trim() || ""), null, { timeout: 5000 }).catch(() => {});
-    const note = (await page.locator("#kpi-fixed .kpi-note").textContent()).trim();
+    await page.waitForFunction(() => /^projected/.test(document.querySelector("#kpi-fixed .vc-stat__note")?.textContent.trim() || ""), null, { timeout: 5000 }).catch(() => {});
+    const note = (await page.locator("#kpi-fixed .vc-stat__note").textContent()).trim();
     if (!/^projected/.test(note)) found.push(`Records fixed reads "${note}"`);
-    await page.click('.stepbar .vc-step__button[data-step="5"]');
+    await page.click('#steps .vc-step__button[data-step="5"]');
     const t0 = Date.now();
-    while (!(await page.locator(".report").count())) {
+    while (!(await page.locator("#dq-report").count())) {
       if (Date.now() - t0 > 60000) throw new Error("the run did not end in time");
-      const pending = page.locator('.draft[data-status="pending"] [data-action="approve"]');
+      const pending = page.locator("#btn-approve-draft");
       if (await pending.count()) await pending.first().click();
       await page.waitForTimeout(200);
     }
-    const title = (await page.locator("#step-title").textContent()).trim();
-    if (title !== "Done. Nothing was sent.") found.push(`the run ends with "${title}"`);
+    const title = (await page.locator("#claim").textContent()).trim();
+    if (!/^Done: .* approved\. Nothing was sent$/.test(title)) found.push(`the run ends with "${title}"`);
   } catch (e) {
     found.push(`the run did not complete: ${String(e.message || e).split("\n")[0]}`);
   }
